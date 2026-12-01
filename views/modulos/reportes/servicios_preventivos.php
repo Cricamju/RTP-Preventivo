@@ -3,6 +3,77 @@
 $user_modulo = trim($_SESSION['modulo_usuario'] ?? '');
 $modulo_asignado = rtpNormalizeModuleId($user_modulo);
 $puede_seleccionar_modulo = rtpCanSelectAnyModule();
+
+require_once __DIR__ . '/../../../helpers/semaforo_helper.php';
+global $pdoStaging;
+if (!isset($pdoStaging)) {
+    require_once __DIR__ . '/../../../config/database.php';
+}
+
+$reporteServiciosData = [];
+$errorSqlServicios = null;
+
+if (isset($pdoStaging)) {
+    $sqlServicios = "
+        SELECT 
+            LPAD(mor.mod_clave::text, 2, '0') AS modulo,
+            mor.pv_eco::text AS economico,
+            COALESCE(mor.orden_reparacion_numero::text, mor.orden_reparacion_cve::text) AS no_orden,
+            TRIM(CONCAT_WS(' ', 
+                m.marca_nombre, 
+                NULLIF(mcc.modelo_chasis, 'PENDIENTE'), 
+                NULLIF(mcc.modelo_carroceria, 'PENDIENTE'), 
+                p.pv_modelo::text
+            )) AS modelo,
+            TO_CHAR(mor.orden_reparacion_fecha, 'YYYY-MM-DD') AS fecha_creacion,
+            COALESCE(k.pv_km_odometro_actual, mbk.mb_km_odometro_actual, mp.mantenimiento_km, 0) AS km_creacion,
+            TO_CHAR(COALESCE(mor.orden_reparacion_fecha_entra_taller, mor.orden_reparacion_fecha), 'YYYY-MM-DD') AS fecha_ingreso,
+            COALESCE(mp.mantenimiento_km, k.pv_km_odometro_actual, mbk.mb_km_odometro_actual, 0) AS km_ingreso,
+            COALESCE(TO_CHAR(mor.orden_reparacion_fecha_sale_taller, 'YYYY-MM-DD'), '') AS fecha_salida,
+            CASE 
+                WHEN mp.mantenimiento_km IS NOT NULL AND COALESCE(k.pv_km_odometro_actual, mbk.mb_km_odometro_actual) IS NOT NULL 
+                THEN ROUND(GREATEST(0, COALESCE(k.pv_km_odometro_actual, mbk.mb_km_odometro_actual) - mp.mantenimiento_km)::numeric, 2)
+                ELSE 0 
+            END AS km_acum
+        FROM public.mantenimiento_orden_reparacion mor
+        INNER JOIN public.pv p 
+            ON p.pv_eco = mor.pv_eco
+        LEFT JOIN public.pv_marca_chasis_carroceria mcc 
+            ON p.pv_cve_marca_chasis_carroceria = mcc.cve_marca_chasis_carroceria
+        LEFT JOIN public.marca m 
+            ON mcc.cve_marca_chasis = m.marca_cve
+        LEFT JOIN public.mantenimiento_pv_km_diario k 
+            ON k.pv_km_cve = mor.pv_km_cve AND k.srv = mor.srv
+        LEFT JOIN public.mb_pv_km_diario mbk 
+            ON mbk.mb_km_cve = mor.pv_km_cve AND mbk.pv_eco = mor.pv_eco
+        LEFT JOIN public.mantenimiento_pv mp 
+            ON mp.mantenimiento_cve = mor.mantenimiento_cve AND mp.srv = mor.srv
+        WHERE mor.srv = mor.mod_clave
+          AND mor.orden_reparacion_fecha >= '2026-01-01'
+        ORDER BY mor.mod_clave ASC, mor.orden_reparacion_fecha ASC, mor.orden_reparacion_numero ASC
+    ";
+
+    try {
+        $stmt = $pdoStaging->query($sqlServicios);
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $semaforo = calcularSemaforoMantenimientoPHP((float) $row['km_acum'], $row['modelo']);
+            $reporteServiciosData[] = [
+                'modulo'        => $row['modulo'],
+                'economico'     => $row['economico'],
+                'noOrden'       => $row['no_orden'],
+                'tipoServicio'  => $semaforo['servicioTexto'],
+                'fechaCreacion' => $row['fecha_creacion'],
+                'kmCreacion'    => (float) $row['km_creacion'],
+                'fechaIngreso'  => $row['fecha_ingreso'],
+                'kmIngreso'     => (float) $row['km_ingreso'],
+                'fechaSalida'   => $row['fecha_salida'],
+            ];
+        }
+    } catch (\PDOException $e) {
+        $errorSqlServicios = $e->getMessage();
+        error_log('Error en reporte servicios preventivos: ' . $errorSqlServicios);
+    }
+}
 ?>
 <link rel="stylesheet" href="/static/css/components/table/master-table-layout.css?v=6.0">
 <link rel="stylesheet" href="/static/css/components/table/module-empty-state.css?v=4.0">
@@ -119,7 +190,10 @@ $puede_seleccionar_modulo = rtpCanSelectAnyModule();
 
 <script>
     const repUserModulo = <?= json_encode($user_modulo, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    const reporteServiciosPreventivos = <?= json_encode($reporteServiciosData, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    <?php if ($errorSqlServicios): ?>
+    console.error("SQL Error Servicios Preventivos:", <?= json_encode($errorSqlServicios) ?>);
+    <?php endif; ?>
 </script>
-<script src="/static/js/modulos/odometro_data.js?v=3.0"></script>
 <script src="/static/js/components/pagination-fab.js?v=7.0"></script>
-<script src="/static/js/modulos/reportes/servicios_preventivos.js?v=5.0"></script>
+<script src="/static/js/modulos/reportes/servicios_preventivos.js?v=6.0"></script>

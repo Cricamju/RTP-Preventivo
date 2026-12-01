@@ -1,4 +1,3 @@
-/* static/js/modulos/reportes/servicios_preventivos.js */
 let registrosServicios = [];
 let paginaServicios = 1;
 const filasPorPaginaServicios = 50;
@@ -37,20 +36,24 @@ function renderizarServiciosPreventivos() {
         tbody.appendChild(tr);
     });
 
-    renderPaginationFAB(
-        'rep-pagination-controls',
-        registrosServicios.length,
-        filasPorPaginaServicios,
-        paginaServicios,
-        (page) => {
-            paginaServicios = page;
-            renderizarServiciosPreventivos();
-        }
-    );
-    updateTableEndFiller(
-        document.getElementById('rep-table-wrapper'),
-        document.getElementById('tabla-servicios-preventivos')
-    );
+    if (typeof renderPaginationFAB === 'function') {
+        renderPaginationFAB(
+            'rep-pagination-controls',
+            registrosServicios.length,
+            filasPorPaginaServicios,
+            paginaServicios,
+            (page) => {
+                paginaServicios = page;
+                renderizarServiciosPreventivos();
+            }
+        );
+    }
+    if (typeof updateTableEndFiller === 'function') {
+        updateTableEndFiller(
+            document.getElementById('rep-table-wrapper'),
+            document.getElementById('tabla-servicios-preventivos')
+        );
+    }
 }
 
 function filtrarServiciosPreventivos() {
@@ -70,7 +73,7 @@ function filtrarServiciosPreventivos() {
         if (emptyState) emptyState.hidden = false;
         if (noRecordsState) noRecordsState.hidden = true;
         if (wrapper) wrapper.style.display = 'none';
-        setTableModuleActive(false);
+        if (typeof setTableModuleActive === 'function') setTableModuleActive(false);
         renderizarServiciosPreventivos();
         return;
     }
@@ -85,7 +88,8 @@ function filtrarServiciosPreventivos() {
         if (economico && !normalizarRep(row.economico).includes(economico)) return false;
 
         if (criterio === 'noOrden') {
-            return !valorFiltro || normalizarRep(row.noOrden).includes(valorFiltro);
+            return (row.fechaCreacion || '').startsWith(`${anio}-${mes}-`)
+                && (!valorFiltro || normalizarRep(row.noOrden).includes(valorFiltro));
         }
 
         const fecha = row[criterio] || '';
@@ -98,7 +102,7 @@ function filtrarServiciosPreventivos() {
     const hayRegistros = registrosServicios.length > 0;
     if (noRecordsState) noRecordsState.hidden = hayRegistros;
     if (wrapper) wrapper.style.display = hayRegistros ? 'block' : 'none';
-    setTableModuleActive(hayRegistros);
+    if (typeof setTableModuleActive === 'function') setTableModuleActive(hayRegistros);
     renderizarServiciosPreventivos();
 }
 

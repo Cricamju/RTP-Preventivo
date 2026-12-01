@@ -4,6 +4,10 @@ const tableBody = document.getElementById('odometro-body');
 const isAdmin = userRole === 'admin' || userRole === 'administrador';
 let isEditingMode = false;
 
+let data = [];
+let moduloCargado = null;
+let cargandoModulo = false;
+
 let currentPage = 1;
 const rowsPerPage = 100; 
 
@@ -72,7 +76,7 @@ function obtenerIntervaloBaseYModelo(modelo) {
 
 function obtenerCombinacionServicios(kmAcum, modelo) {
     const k = Math.round(kmAcum);
-    const { intervalo, tipo } = obtenerIntervaloBaseYModelo(modelo);
+    const { tipo } = obtenerIntervaloBaseYModelo(modelo);
     
     if (tipo === 'yutong' || tipo === 'dina') {
         const ciclo = k % 480000;
@@ -169,13 +173,44 @@ function calcularSemaforoMantenimiento(kmAcum, modelo) {
     };
 }
 
-data.forEach(item => {
-    const estadoMant = calcularSemaforoMantenimiento(parseFloat(item.kmAcum) || 0, item.modelo);
-    item.estadoMant = estadoMant;
-    item.siguienteServicio = estadoMant.servicioTexto;
-});
-
 let filteredData = []; 
+
+async function cargarDatosModulo(modulo, resetPage = true) {
+    if (cargandoModulo) return;
+    cargandoModulo = true;
+
+    try {
+        const response = await fetch(`/api/odometro?modulo=${encodeURIComponent(modulo)}`);
+        const json = await response.json();
+
+        if (!response.ok || json.status !== 'success') {
+            throw new Error(json.mensaje || 'Error al obtener datos de odómetros');
+        }
+
+        data = (json.data || []).map(item => {
+            const estadoMant = calcularSemaforoMantenimiento(parseFloat(item.kmAcum) || 0, item.modelo);
+            return {
+                ...item,
+                id: Number(item.id),
+                estadoMant: estadoMant,
+                siguienteServicio: estadoMant.servicioTexto
+            };
+        });
+
+        moduloCargado = modulo;
+        cargandoModulo = false;
+        filterTable(resetPage);
+    } catch (error) {
+        cargandoModulo = false;
+        data = [];
+        filteredData = [];
+        moduloCargado = null;
+        renderTable();
+        if (typeof showToast === 'function') {
+            showToast(`⚠️ Error al consultar Módulo ${modulo}: ${error.message}`, 'error', 5000);
+        }
+    }
+}
 
 function normalizarTexto(texto) {
     if (!texto) return "";
@@ -186,7 +221,6 @@ function normalizarTexto(texto) {
 
 function ordenarPorDefecto(arr) {
     return arr.sort((a, b) => {
-        // 🟢 Las filas seleccionadas (ancladas) van primero
         const selA = selectedRowIds.has(a.id) ? 1 : 0;
         const selB = selectedRowIds.has(b.id) ? 1 : 0;
         if (selA !== selB) return selB - selA;
@@ -270,9 +304,9 @@ function renderTable() {
 
         const numeroConteo = isSelected ? '📌' : (startIndex + unpinnedRowIndex++ + 1);
 
-        // 🟢 Determinar si es Metrobús o RTP basado en el modelo
+        // Detectar servicio RTP o Metrobús desde BD o modelo
         const modeloStr = (row.modelo || '').toLowerCase();
-        const esMetrobus = modeloStr.includes('metrobús') || modeloStr.includes('metrobus');
+        const esMetrobus = (row.servicio === 'METROBUS') || modeloStr.includes('metrobús') || modeloStr.includes('metrobus');
         const logoSrc = esMetrobus ? '/static/img/servicio/metrobus.png' : '/static/img/servicio/rtp.png';
         const logoAlt = esMetrobus ? 'Metrobús' : 'RTP';
 
@@ -295,7 +329,7 @@ function renderTable() {
                 return;
             }
 
-            if (cellIndex >= 10) return; // Evitar disparar en botones finales
+            if (cellIndex >= 10) return;
             if (e.target.closest('a') || e.target.closest('button')) return;
             if (e.target.tagName === 'INPUT') return;
             if (e.target.tagName === 'SELECT' && !e.target.disabled) return;
@@ -328,7 +362,6 @@ function renderTable() {
         `;
         tableBody.appendChild(tr);
 
-        // 🟢 Sub-fila extendida con colspan 12
         if (isExpanded) {
             const extraTr = document.createElement('tr');
             extraTr.className = `row-subtable-extra row-semaforo-${colorClass}${isSelected ? ' row-pinned-extra' : ''}`;
@@ -497,7 +530,7 @@ window.addEventListener('beforeunload', function (e) {
 });
 
 function marcanUnidadYRefrescar(economico) {
-    marcanUnidadEnReparacion(economico);
+    marcarUnidadEnReparacion(economico);
 }
 
 function toggleEditMode() {
@@ -531,7 +564,7 @@ function addNewRow() {
     const modeloDefault = "Volvo Caio Access 2020";
     const estadoMant = calcularSemaforoMantenimiento(0, modeloDefault);
     const newRow = { 
-        id: newId, modulo: selMod, economico: '', modelo: modeloDefault, fecha_alta: '2026-01-01', fechaActual: '2026-08-01', kmActual: '0', fechaMant: '2026-01-01', kmMant: '0', kmAcum: '0', dias: '0', orden: '10000', servicios: '0', estado: 'Operando', siguienteServicio: estadoMant.servicioTexto, estadoMant: estadoMant, enReparacion: false 
+        id: newId, modulo: selMod, servicio: 'RTP', economico: '', modelo: modeloDefault, fecha_alta: '2026-01-01', fechaActual: '2026-08-01', kmActual: '0', fechaMant: '2026-01-01', kmMant: '0', kmAcum: '0', dias: '0', orden: '10000', servicios: '0', estado: 'Operando', siguienteServicio: estadoMant.servicioTexto, estadoMant: estadoMant, enReparacion: false 
     };
     data.unshift(newRow);
     filterTable(); 
@@ -555,8 +588,16 @@ function filterTable(resetPage = true) {
     }
 
     if (!selectedModule) {
+        data = [];
+        moduloCargado = null;
         filteredData = [];
         renderTable();
+        return;
+    }
+
+    // Si cambió el módulo seleccionado, cargar desde PostgreSQL antes de filtrar
+    if (selectedModule !== moduloCargado) {
+        cargarDatosModulo(selectedModule, resetPage);
         return;
     }
 
@@ -616,7 +657,7 @@ function sortTable(key) {
 
 document.addEventListener('DOMContentLoaded', () => {
     const selectModule = document.getElementById('module-filter-select');
-    if (selectModule) filterTable();
+    if (selectModule && selectModule.value) filterTable();
 });
 
 function exportToExcel() {
@@ -625,7 +666,7 @@ function exportToExcel() {
     showToast(`📊 📥 Exportando Excel del Módulo ${selectedModule}...`, "info", 4000);
 
     const exportData = filteredData.map((row, index) => ({
-        "No.": index + 1, "Económico": row.economico, "Modelo": row.modelo, "Últ. Mant. Fecha": row.fechaMant, "Últ. Mant. Km": row.kmMant || '0', "Km Odómetro": row.kmActual, "Km Acumulado": row.kmAcum, "Estado Mant.": row.siguienteServicio, "Estado": row.estado
+        "No.": index + 1, "Servicio": row.servicio || 'RTP', "Económico": row.economico, "Modelo": row.modelo, "Últ. Mant. Fecha": row.fechaMant, "Últ. Mant. Km": row.kmMant || '0', "Km Odómetro": row.kmActual, "Km Acumulado": row.kmAcum, "Estado Mant.": row.siguienteServicio, "Estado": row.estado
     }));
     const ws = XLSX.utils.json_to_sheet(exportData);
     const wb = XLSX.utils.book_new();
@@ -656,12 +697,12 @@ function exportToPDF() {
         doc.text("MÓDULO: " + selectedModule, pageWidth / 2, 24, { align: "center" });
 
         const bodyData = filteredData.map((row, index) => [
-            (index + 1).toString(), row.economico, row.modelo, row.fechaMant, row.kmMant || '0', row.kmActual, row.kmAcum, row.siguienteServicio, row.estado
+            (index + 1).toString(), row.servicio || 'RTP', row.economico, row.modelo, row.fechaMant, row.kmMant || '0', row.kmActual, row.kmAcum, row.siguienteServicio, row.estado
         ]);
 
         doc.autoTable({
             startY: 35,
-            head: [['#', 'Económico', 'Modelo / Unidad', 'Últ. Mant. Fecha', 'Últ. Mant. Km', 'Km Odómetro', 'Km Acum.', 'Estado Mantenimiento', 'Estado']],
+            head: [['#', 'Servicio', 'Económico', 'Modelo / Unidad', 'Últ. Mant. Fecha', 'Últ. Mant. Km', 'Km Odómetro', 'Km Acum.', 'Estado Mantenimiento', 'Estado']],
             body: bodyData,
             theme: 'grid',
             headStyles: { fillColor: [0, 147, 69], textColor: [255, 255, 255], halign: 'center' },
@@ -681,6 +722,4 @@ function abrirReportes() {
         return;
     }
     showToast(`📈 📊 Abriendo módulo de reportes para el Módulo ${selectedModule}...`, "info", 3000);
-    // Aquí puedes redirigir o abrir el modal de reportes, ej.:
-    // window.location.href = `/reportes-odometro?modulo=${selectedModule}`;
 }

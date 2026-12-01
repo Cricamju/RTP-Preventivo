@@ -99,6 +99,5 @@ $puede_seleccionar_modulo = rtpCanSelectAnyModule();
 <script>
     const repUserModulo = <?= json_encode($user_modulo, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 </script>
-<script src="/static/js/modulos/odometro_data.js?v=3.0"></script>
 <script src="/static/js/components/pagination-fab.js?v=7.0"></script>
 <script src="/static/js/modulos/reportes/historicos_km_preventivos.js?v=5.0"></script>
