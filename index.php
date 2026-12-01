@@ -4,6 +4,8 @@ session_start();
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/helpers/module_access.php';
 require_once __DIR__ . '/helpers/ordenes_reparacion_store.php';
+require_once __DIR__ . '/app/controllers/OdometroController.php';
+$odometroController = new OdometroController($pdoStaging);
 
 // Limpieza de caché estricta
 header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
@@ -262,6 +264,18 @@ switch ($requestUri) {
         }
         header("Location: /ordenes-reparacion");
         exit;
+
+        case '/api/odometro':
+        if (!isset($_SESSION['rol'])) {
+            http_response_code(401);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['status' => 'error', 'mensaje' => 'Sesión no iniciada']);
+            exit;
+        }
+        if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+            $odometroController->obtenerDatosOdometro();
+        }
+        break;
 
     default:
         http_response_code(404);

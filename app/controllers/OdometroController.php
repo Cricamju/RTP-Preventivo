@@ -1,0 +1,179 @@
+<?php
+
+class OdometroController {
+    private $pdo;
+    private const TIPO_SERVICIO_METROBUS = 1000;
+
+    public function __construct($pdoConnection) {
+        $this->pdo = $pdoConnection;
+    }
+
+    public function obtenerDatosOdometro() {
+        if (ob_get_length()) {
+            ob_clean();
+        }
+
+        header('Content-Type: application/json; charset=utf-8');
+
+        $moduloSeleccionado = $_GET['modulo'] ?? null;
+
+        if (!$moduloSeleccionado) {
+            echo json_encode([
+                "status" => "success",
+                "total" => 0,
+                "data" => []
+            ]);
+            exit;
+        }
+
+        $modNum = intval($moduloSeleccionado);
+
+        try {
+            $sql = "WITH unidades_modulo AS (
+                        SELECT 
+                            p.pv_eco,
+                            p.pv_modulo,
+                            p.pv_modelo,
+                            p.pv_fecha_alta,
+                            p.pv_tipo_servicio,
+                            p.pv_cve_estado_fisico,
+                            p.pv_cve_marca_chasis_carroceria
+                        FROM public.pv p
+                        WHERE p.pv_modulo = :modulo
+                          AND p.pv_estatus = 1
+                          AND p.pv_cve_tipo_unidad >= 2100
+                    ),
+                    lecturas_unificadas AS (
+                        -- Lecturas diarias RTP Ordinario
+                        SELECT 
+                            k.pv_eco,
+                            k.pv_km_fecha AS fecha_odo,
+                            k.pv_km_odometro_actual AS km_odo,
+                            k.pv_km_cve AS cve_odo
+                        FROM public.mantenimiento_pv_km_diario k
+                        WHERE k.mod_clave = :modulo
+                          AND k.pv_km_status = 1
+                        UNION ALL
+                        -- Lecturas diarias Metrobús
+                        SELECT 
+                            mbk.pv_eco,
+                            mbk.mb_km_fecha AS fecha_odo,
+                            mbk.mb_km_odometro_actual AS km_odo,
+                            mbk.mb_km_cve AS cve_odo
+                        FROM public.mb_pv_km_diario mbk
+                        WHERE mbk.mod_clave = :modulo
+                          AND mbk.mb_km_status = 1
+                    ),
+                    ultimo_odometro AS (
+                        SELECT DISTINCT ON (pv_eco)
+                            pv_eco,
+                            fecha_odo,
+                            km_odo
+                        FROM lecturas_unificadas
+                        ORDER BY pv_eco, fecha_odo DESC, cve_odo DESC
+                    ),
+                    mantenimientos_unificados AS (
+                        -- Mantenimientos RTP Ordinario (sin importar módulo previo)
+                        SELECT 
+                            mp.pv_eco,
+                            mp.mantenimiento_fecha AS fecha_mant,
+                            mp.mantenimiento_km AS km_mant,
+                            mp.mantenimiento_num_servicio AS num_serv,
+                            mp.mantenimiento_cve AS cve_mant
+                        FROM public.mantenimiento_pv mp
+                        INNER JOIN unidades_modulo u ON u.pv_eco = mp.pv_eco
+                        UNION ALL
+                        -- Mantenimientos Metrobús
+                        SELECT 
+                            mbm.pv_eco,
+                            mbm.mb_fecha AS fecha_mant,
+                            mbm.mb_km AS km_mant,
+                            mbm.mb_num_servicio AS num_serv,
+                            mbm.mb_cve AS cve_mant
+                        FROM public.mb_mantto_pv mbm
+                        INNER JOIN unidades_modulo u ON u.pv_eco = mbm.pv_eco
+                    ),
+                    ultimo_mantenimiento AS (
+                        SELECT DISTINCT ON (pv_eco)
+                            pv_eco,
+                            fecha_mant,
+                            km_mant,
+                            num_serv
+                        FROM mantenimientos_unificados
+                        ORDER BY pv_eco, fecha_mant DESC, cve_mant DESC
+                    ),
+                    ordenes_abiertas AS (
+                        SELECT DISTINCT mor.pv_eco
+                        FROM public.mantenimiento_orden_reparacion mor
+                        WHERE mor.mod_clave = :modulo
+                          AND mor.orden_reparacion_fecha_sale_taller IS NULL
+                          AND mor.orden_reparacion_status IN (1, 2)
+                    )
+                    SELECT 
+                        u.pv_eco AS id,
+                        LPAD(u.pv_modulo::text, 2, '0') AS modulo,
+                        CASE 
+                            WHEN COALESCE(u.pv_tipo_servicio, mcc.tipo_servicio) = :metrobus THEN 'METROBUS'
+                            ELSE 'RTP'
+                        END AS servicio,
+                        u.pv_eco::text AS economico,
+                        TRIM(CONCAT_WS(' ', 
+                            m.marca_nombre, 
+                            NULLIF(mcc.modelo_chasis, 'PENDIENTE'), 
+                            NULLIF(mcc.modelo_carroceria, 'PENDIENTE'), 
+                            u.pv_modelo::text
+                        )) AS modelo,
+                        COALESCE(TO_CHAR(u.pv_fecha_alta, 'YYYY-MM-DD'), '') AS fecha_alta,
+                        COALESCE(TO_CHAR(odo.fecha_odo, 'YYYY-MM-DD'), TO_CHAR(mant.fecha_mant, 'YYYY-MM-DD'), '') AS \"fechaActual\",
+                        COALESCE(odo.km_odo, mant.km_mant, 0) AS \"kmActual\",
+                        COALESCE(TO_CHAR(mant.fecha_mant, 'YYYY-MM-DD'), '') AS \"fechaMant\",
+                        COALESCE(mant.km_mant, 0) AS \"kmMant\",
+                        CASE 
+                            WHEN mant.km_mant IS NULL OR odo.km_odo IS NULL THEN 0
+                            ELSE ROUND(GREATEST(0, odo.km_odo - mant.km_mant)::numeric, 2)
+                        END AS \"kmAcum\",
+                        COALESCE(CURRENT_DATE - mant.fecha_mant::date, 0) AS dias,
+                        COALESCE(mant.num_serv, 0) AS servicios,
+                        CASE 
+                            WHEN COALESCE(u.pv_tipo_servicio, mcc.tipo_servicio) = :metrobus 
+                              OR u.pv_cve_estado_fisico <> 1 
+                            THEN 'Detenida' 
+                            ELSE 'Operando' 
+                        END AS estado
+                    FROM unidades_modulo u
+                    LEFT JOIN public.pv_marca_chasis_carroceria mcc 
+                        ON u.pv_cve_marca_chasis_carroceria = mcc.cve_marca_chasis_carroceria
+                    LEFT JOIN public.marca m 
+                        ON mcc.cve_marca_chasis = m.marca_cve
+                    LEFT JOIN ultimo_odometro odo ON odo.pv_eco = u.pv_eco
+                    LEFT JOIN ultimo_mantenimiento mant ON mant.pv_eco = u.pv_eco
+                    LEFT JOIN ordenes_abiertas oa ON oa.pv_eco = u.pv_eco
+                    WHERE oa.pv_eco IS NULL
+                    ORDER BY u.pv_eco ASC";
+
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute([
+                ':modulo'   => $modNum,
+                ':metrobus' => self::TIPO_SERVICIO_METROBUS
+            ]);
+            
+            $autobuses = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+            echo json_encode([
+                "status" => "success",
+                "total" => count($autobuses),
+                "data" => $autobuses
+            ]);
+            exit;
+
+        } catch (Exception $e) {
+            http_response_code(500);
+            echo json_encode([
+                "status" => "error",
+                "mensaje" => "Error al consultar odómetros",
+                "detalle" => $e->getMessage()
+            ]);
+            exit;
+        }
+    }
+}

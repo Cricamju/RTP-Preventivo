@@ -1,22 +1,40 @@
 <?php
 // config/database.php
 
-// Apuntando a tu base de datos local en PostgreSQL (Fedora)
-$host = 'localhost';
-$port = '5432';
-$db   = 'rtp_preventivo_local';
-$user = 'rtp_user';
-$pass = 'tu_contraseña_segura'; // La contraseña que asignaste al crear el usuario local
+// Cargar variables desde .env
+$envPath = dirname(__DIR__) . '/.env';
+if (file_exists($envPath)) {
+    $lines = file($envPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+    foreach ($lines as $line) {
+        $line = trim($line);
+        if ($line === '' || str_starts_with($line, '#') || !str_contains($line, '=')) {
+            continue;
+        }
+        [$key, $value] = explode('=', $line, 2);
+        $_ENV[trim($key)] = trim($value);
+    }
+}
 
-$dsn = "pgsql:host=$host;port=$port;dbname=$db;";
+$host      = $_ENV['DB_HOST'] ?? '10.10.31.207';
+$port      = $_ENV['DB_PORT'] ?? '5433';
+$dbLocal   = $_ENV['DB_NAME'] ?? 'db_postgres';
+$dbStaging = $_ENV['DB_STAGING_NAME'] ?? 'staging_rtp';
+$user      = $_ENV['DB_USER'] ?? 'postgres';
+$pass      = $_ENV['DB_PASSWORD'] ?? '@r#t1P-117desa@rrollo';
+
+$options = [
+    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC
+];
 
 try {
-    $pdo = new PDO($dsn, $user, $pass, [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC
-    ]);
+    // 1. Conexión del sistema (Login y gestión de usuarios)
+    $pdo = new PDO("pgsql:host=$host;port=$port;dbname=$dbLocal;", $user, $pass, $options);
 
-    // 1. CREACIÓN AUTOMÁTICA DE TABLAS
+    // 2. Conexión operativa (Control de Odómetros: RTP + Metrobús)
+    $pdoStaging = new PDO("pgsql:host=$host;port=$port;dbname=$dbStaging;", $user, $pass, $options);
+
+    // Mantener verificación de tabla usuarios en db_postgres
     $queryUsuarios = "
         CREATE TABLE IF NOT EXISTS usuarios (
             id SERIAL PRIMARY KEY,
@@ -34,23 +52,6 @@ try {
     ";
     $pdo->exec($queryUsuarios);
 
-    // 2. CREACIÓN DE USUARIOS DE PRUEBA SI LA TABLA ESTÁ VACÍA
-    $stmt = $pdo->query("SELECT COUNT(*) FROM usuarios");
-    if ($stmt->fetchColumn() == 0) {
-        $passHash = password_hash('123098456', PASSWORD_DEFAULT);
-        
-        $usuariosPrueba = [
-            ['admin_test', $passHash, 'Admin'],
-            ['editor_test', $passHash, 'Editor'],
-            ['consulta_test', $passHash, 'Consulta']
-        ];
-
-        $insertStmt = $pdo->prepare("INSERT INTO usuarios (username, password_hash, rol, activo, intentos_fallidos) VALUES (?, ?, ?, TRUE, 0)");
-        foreach ($usuariosPrueba as $u) {
-            $insertStmt->execute($u);
-        }
-    }
-
 } catch (\PDOException $e) {
-    die("Error crítico de conexión a PostgreSQL local: " . $e->getMessage());
+    die("Error crítico de conexión a PostgreSQL: " . $e->getMessage());
 }
