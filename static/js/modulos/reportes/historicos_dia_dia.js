@@ -14,7 +14,11 @@ function fechaVisibleDiaDia(fecha) {
 }
 
 function fechaActualDiaDia() {
-    return fechaReporteISO(new Date());
+    if (typeof fechaReporteISO === 'function') {
+        return fechaReporteISO(new Date());
+    }
+    const hoy = new Date();
+    return `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
 }
 
 function renderizarDiaDia() {
@@ -31,25 +35,29 @@ function renderizarDiaDia() {
             <td>${inicio + index + 1}</td>
             <td><strong>${row.economico}</strong></td>
             <td>${fechaVisibleDiaDia(row.fecha)}</td>
-            <td>${Number(row.odometro).toLocaleString('es-MX', { maximumFractionDigits: 1 })}</td>
+            <td>${Number(row.odometro).toLocaleString('es-MX', { maximumFractionDigits: 2 })}</td>
         `;
         tbody.appendChild(tr);
     });
 
-    renderPaginationFAB(
-        'rep-pagination-controls',
-        registrosDiaDia.length,
-        filasPorPaginaDiaDia,
-        paginaDiaDia,
-        (page) => {
-            paginaDiaDia = page;
-            renderizarDiaDia();
-        }
-    );
-    updateTableEndFiller(
-        document.getElementById('rep-table-wrapper'),
-        document.getElementById('tabla-historicos-dia-dia')
-    );
+    if (typeof renderPaginationFAB === 'function') {
+        renderPaginationFAB(
+            'rep-pagination-controls',
+            registrosDiaDia.length,
+            filasPorPaginaDiaDia,
+            paginaDiaDia,
+            (page) => {
+                paginaDiaDia = page;
+                renderizarDiaDia();
+            }
+        );
+    }
+    if (typeof updateTableEndFiller === 'function') {
+        updateTableEndFiller(
+            document.getElementById('rep-table-wrapper'),
+            document.getElementById('tabla-historicos-dia-dia')
+        );
+    }
 }
 
 function filtrarHistoricosDiaDia() {
@@ -60,13 +68,21 @@ function filtrarHistoricosDiaDia() {
     const noRecordsState = document.getElementById('rep-no-records');
     const wrapper = document.getElementById('rep-table-wrapper');
 
+    if (fecha && typeof repFechaCorteInicial !== 'undefined' && fecha !== repFechaCorteInicial) {
+        const params = new URLSearchParams(window.location.search);
+        params.set('fecha', fecha);
+        if (modulo) params.set('modulo', modulo);
+        window.location.search = params.toString();
+        return;
+    }
+
     if (!modulo) {
         registrosDiaDia = [];
         paginaDiaDia = 1;
         if (emptyState) emptyState.hidden = false;
         if (noRecordsState) noRecordsState.hidden = true;
         if (wrapper) wrapper.style.display = 'none';
-        setTableModuleActive(false);
+        if (typeof setTableModuleActive === 'function') setTableModuleActive(false);
         renderizarDiaDia();
         return;
     }
@@ -78,7 +94,6 @@ function filtrarHistoricosDiaDia() {
         : [];
     registrosDiaDia = fuente
         .filter(row => row.modulo === modulo
-            && row.fecha === fecha
             && (!economico || normalizarRep(row.economico).includes(economico)))
         .sort((a, b) => Number(a.economico) - Number(b.economico));
 
@@ -86,7 +101,7 @@ function filtrarHistoricosDiaDia() {
     const hayRegistros = registrosDiaDia.length > 0;
     if (noRecordsState) noRecordsState.hidden = hayRegistros;
     if (wrapper) wrapper.style.display = hayRegistros ? 'block' : 'none';
-    setTableModuleActive(hayRegistros);
+    if (typeof setTableModuleActive === 'function') setTableModuleActive(hayRegistros);
     renderizarDiaDia();
 }
 
@@ -138,9 +153,18 @@ function exportarDiaDiaPDF() {
 
 document.addEventListener('DOMContentLoaded', () => {
     const modulo = document.getElementById('rep-modulo-select');
-    document.getElementById('rep-date-filter').value = fechaActualDiaDia();
-    if (modulo && repUserModulo && repUserModulo !== 'central') {
-        modulo.value = repUserModulo.padStart(2, '0');
+    const params = new URLSearchParams(window.location.search);
+    const modParam = params.get('modulo');
+    const fechaParam = params.get('fecha');
+
+    document.getElementById('rep-date-filter').value = fechaParam || (typeof repFechaCorteInicial !== 'undefined' ? repFechaCorteInicial : fechaActualDiaDia());
+
+    if (modulo) {
+        if (modParam) {
+            modulo.value = modParam.padStart(2, '0');
+        } else if (repUserModulo && repUserModulo !== 'central') {
+            modulo.value = repUserModulo.padStart(2, '0');
+        }
     }
     filtrarHistoricosDiaDia();
 });

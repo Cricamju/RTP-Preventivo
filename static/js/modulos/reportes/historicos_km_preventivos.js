@@ -14,7 +14,11 @@ function fechaVisibleHistKm(fecha) {
 }
 
 function fechaActualHistKm() {
-    return fechaReporteISO(new Date());
+    if (typeof fechaReporteISO === 'function') {
+        return fechaReporteISO(new Date());
+    }
+    const hoy = new Date();
+    return `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
 }
 
 function renderizarHistKmPrev() {
@@ -31,31 +35,35 @@ function renderizarHistKmPrev() {
             <td>${inicio + index + 1}</td>
             <td><strong>${row.economico}</strong></td>
             <td>${fechaVisibleHistKm(row.fecha)}</td>
-            <td>${Number(row.odometro).toLocaleString('es-MX', { maximumFractionDigits: 1 })}</td>
-            <td>${Number(row.kmAcumulado).toLocaleString('es-MX', { maximumFractionDigits: 1 })}</td>
+            <td>${Number(row.odometro).toLocaleString('es-MX', { maximumFractionDigits: 2 })}</td>
+            <td>${Number(row.kmAcumulado).toLocaleString('es-MX', { maximumFractionDigits: 2 })}</td>
             <td>${fechaVisibleHistKm(row.ordenFecha)}</td>
             <td>${row.ordenFolio || '—'}</td>
             <td>${fechaVisibleHistKm(row.ultimoMantFecha)}</td>
-            <td>${Number(row.ultimoMantKm || 0).toLocaleString('es-MX', { maximumFractionDigits: 1 })}</td>
+            <td>${Number(row.ultimoMantKm || 0).toLocaleString('es-MX', { maximumFractionDigits: 2 })}</td>
             <td>${row.serviciosEfectuados}</td>
         `;
         tbody.appendChild(tr);
     });
 
-    renderPaginationFAB(
-        'rep-pagination-controls',
-        registrosHistKmPrev.length,
-        filasPorPaginaHistKmPrev,
-        paginaHistKmPrev,
-        (page) => {
-            paginaHistKmPrev = page;
-            renderizarHistKmPrev();
-        }
-    );
-    updateTableEndFiller(
-        document.getElementById('rep-table-wrapper'),
-        document.getElementById('tabla-historicos-km-prev')
-    );
+    if (typeof renderPaginationFAB === 'function') {
+        renderPaginationFAB(
+            'rep-pagination-controls',
+            registrosHistKmPrev.length,
+            filasPorPaginaHistKmPrev,
+            paginaHistKmPrev,
+            (page) => {
+                paginaHistKmPrev = page;
+                renderizarHistKmPrev();
+            }
+        );
+    }
+    if (typeof updateTableEndFiller === 'function') {
+        updateTableEndFiller(
+            document.getElementById('rep-table-wrapper'),
+            document.getElementById('tabla-historicos-km-prev')
+        );
+    }
 }
 
 function filtrarHistoricosKmPrev() {
@@ -66,13 +74,22 @@ function filtrarHistoricosKmPrev() {
     const noRecordsState = document.getElementById('rep-no-records');
     const wrapper = document.getElementById('rep-table-wrapper');
 
+    // Si el usuario eligió una fecha distinta a la consultada en PHP, recargar con la nueva fecha de corte
+    if (fecha && typeof repFechaCorteInicial !== 'undefined' && fecha !== repFechaCorteInicial) {
+        const params = new URLSearchParams(window.location.search);
+        params.set('fecha', fecha);
+        if (modulo) params.set('modulo', modulo);
+        window.location.search = params.toString();
+        return;
+    }
+
     if (!modulo) {
         registrosHistKmPrev = [];
         paginaHistKmPrev = 1;
         if (emptyState) emptyState.hidden = false;
         if (noRecordsState) noRecordsState.hidden = true;
         if (wrapper) wrapper.style.display = 'none';
-        setTableModuleActive(false);
+        if (typeof setTableModuleActive === 'function') setTableModuleActive(false);
         renderizarHistKmPrev();
         return;
     }
@@ -84,7 +101,6 @@ function filtrarHistoricosKmPrev() {
         : [];
     registrosHistKmPrev = fuente
         .filter(row => row.modulo === modulo
-            && row.fecha === fecha
             && (!economico || normalizarRep(row.economico).includes(economico)))
         .sort((a, b) => Number(a.economico) - Number(b.economico));
 
@@ -92,12 +108,13 @@ function filtrarHistoricosKmPrev() {
     const hayRegistros = registrosHistKmPrev.length > 0;
     if (noRecordsState) noRecordsState.hidden = hayRegistros;
     if (wrapper) wrapper.style.display = hayRegistros ? 'block' : 'none';
-    setTableModuleActive(hayRegistros);
+    if (typeof setTableModuleActive === 'function') setTableModuleActive(hayRegistros);
     renderizarHistKmPrev();
 }
 
 function limpiarFiltrosHistKmPrev() {
-    document.getElementById('rep-date-filter').value = fechaActualHistKm();
+    const hoy = fechaActualHistKm();
+    document.getElementById('rep-date-filter').value = hoy;
     document.getElementById('rep-search-input').value = '';
     filtrarHistoricosKmPrev();
 }
@@ -154,9 +171,18 @@ function exportarHistKmPrevPDF() {
 
 document.addEventListener('DOMContentLoaded', () => {
     const modulo = document.getElementById('rep-modulo-select');
-    document.getElementById('rep-date-filter').value = fechaActualHistKm();
-    if (modulo && repUserModulo && repUserModulo !== 'central') {
-        modulo.value = repUserModulo.padStart(2, '0');
+    const params = new URLSearchParams(window.location.search);
+    const modParam = params.get('modulo');
+    const fechaParam = params.get('fecha');
+
+    document.getElementById('rep-date-filter').value = fechaParam || (typeof repFechaCorteInicial !== 'undefined' ? repFechaCorteInicial : fechaActualHistKm());
+
+    if (modulo) {
+        if (modParam) {
+            modulo.value = modParam.padStart(2, '0');
+        } else if (repUserModulo && repUserModulo !== 'central') {
+            modulo.value = repUserModulo.padStart(2, '0');
+        }
     }
     filtrarHistoricosKmPrev();
 });
