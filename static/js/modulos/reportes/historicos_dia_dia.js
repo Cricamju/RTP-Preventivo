@@ -2,10 +2,24 @@
 let registrosDiaDia = [];
 let paginaDiaDia = 1;
 const filasPorPaginaDiaDia = 50;
-
-function normalizarRep(txt) {
-    return (txt || '').toString().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-}
+const tablaDiaDia = createRtpDataTable({
+    tableId: 'tabla-historicos-dia-dia',
+    bodyId: 'tbody-historicos-dia-dia',
+    wrapperId: 'rep-table-wrapper',
+    paginationWrapperId: 'rep-pagination-wrapper',
+    paginationContainerId: 'rep-pagination-controls',
+    rowsPerPage: filasPorPaginaDiaDia,
+    searchInputId: 'rep-search-input',
+    defaultSortColumn: 'economico',
+    getRowId: row => `${row.modulo}-${row.economico}`,
+    onFilterChange: () => filtrarHistoricosDiaDia(false),
+    onSelectionChange: () => renderizarDiaDia(),
+    onSortChange: (column, direction) => {
+        registrosDiaDia = tablaDiaDia.sortRows(registrosDiaDia, column, direction);
+        paginaDiaDia = 1;
+        renderizarDiaDia();
+    }
+});
 
 function fechaVisibleDiaDia(fecha) {
     if (!fecha) return '—';
@@ -26,49 +40,56 @@ function renderizarDiaDia() {
     if (!tbody) return;
 
     tbody.innerHTML = '';
-    const inicio = (paginaDiaDia - 1) * filasPorPaginaDiaDia;
-    const filas = registrosDiaDia.slice(inicio, inicio + filasPorPaginaDiaDia);
+    if (!registrosDiaDia.length) {
+        tablaDiaDia.renderEmptyState({
+            icon: '🔎',
+            title: 'No hay resultados',
+            message: 'Ajuste los filtros para volver a ver registros.'
+        });
+        return;
+    }
 
-    filas.forEach((row, index) => {
+    const pagina = tablaDiaDia.getPage(registrosDiaDia, selectedRowIds, paginaDiaDia);
+    paginaDiaDia = pagina.currentPage;
+    let indiceSinFijar = 0;
+
+    pagina.rows.forEach(row => {
+        const fijada = tablaDiaDia.isPinned(row);
         const tr = document.createElement('tr');
+        if (fijada) tr.classList.add('row-pinned-top');
         tr.innerHTML = `
-            <td>${inicio + index + 1}</td>
+            <td>${fijada ? '📌' : (pagina.startIndex + indiceSinFijar++ + 1)}</td>
             <td><strong>${row.economico}</strong></td>
             <td>${fechaVisibleDiaDia(row.fecha)}</td>
             <td>${Number(row.odometro).toLocaleString('es-MX', { maximumFractionDigits: 2 })}</td>
         `;
+        tr.children[0].after(tablaDiaDia.createServiceCell(row.servicio));
+        const modeloCell = document.createElement('td');
+        modeloCell.textContent = row.modelo || '—';
+        tr.children[2].after(modeloCell);
+        tr.prepend(tablaDiaDia.createPinCell(row));
         tbody.appendChild(tr);
     });
 
-    if (typeof renderPaginationFAB === 'function') {
-        renderPaginationFAB(
-            'rep-pagination-controls',
-            registrosDiaDia.length,
-            filasPorPaginaDiaDia,
-            paginaDiaDia,
-            (page) => {
-                paginaDiaDia = page;
-                renderizarDiaDia();
-            }
-        );
-    }
-    if (typeof updateTableEndFiller === 'function') {
-        updateTableEndFiller(
-            document.getElementById('rep-table-wrapper'),
-            document.getElementById('tabla-historicos-dia-dia')
-        );
-    }
+    tablaDiaDia.updatePinnedRowOffsets();
+    tablaDiaDia.renderPagination(pagina.unpinnedRows.length, pagina.currentPage, page => {
+        paginaDiaDia = page;
+        renderizarDiaDia();
+    });
+    updateTableEndFiller(
+        document.getElementById('rep-table-wrapper'),
+        document.getElementById('tabla-historicos-dia-dia')
+    );
 }
 
-function filtrarHistoricosDiaDia() {
+function filtrarHistoricosDiaDia(revisarFecha = true) {
     const modulo = document.getElementById('rep-modulo-select')?.value || '';
     const fecha = document.getElementById('rep-date-filter').value;
-    const economico = normalizarRep(document.getElementById('rep-search-input').value.trim());
     const emptyState = document.getElementById('rep-empty-state');
-    const noRecordsState = document.getElementById('rep-no-records');
     const wrapper = document.getElementById('rep-table-wrapper');
 
     if (fecha && typeof repFechaCorteInicial !== 'undefined' && fecha !== repFechaCorteInicial) {
+        if (!revisarFecha) return;
         const params = new URLSearchParams(window.location.search);
         params.set('fecha', fecha);
         if (modulo) params.set('modulo', modulo);
@@ -80,10 +101,10 @@ function filtrarHistoricosDiaDia() {
         registrosDiaDia = [];
         paginaDiaDia = 1;
         if (emptyState) emptyState.hidden = false;
-        if (noRecordsState) noRecordsState.hidden = true;
         if (wrapper) wrapper.style.display = 'none';
         if (typeof setTableModuleActive === 'function') setTableModuleActive(false);
-        renderizarDiaDia();
+        document.getElementById('tbody-historicos-dia-dia').replaceChildren();
+        tablaDiaDia.renderPagination(0, 1, () => {});
         return;
     }
 
@@ -92,22 +113,25 @@ function filtrarHistoricosDiaDia() {
     const fuente = typeof reporteHistorialOdometro !== 'undefined'
         ? reporteHistorialOdometro
         : [];
-    registrosDiaDia = fuente
-        .filter(row => row.modulo === modulo
-            && (!economico || normalizarRep(row.economico).includes(economico)))
-        .sort((a, b) => Number(a.economico) - Number(b.economico));
+    const filtros = tablaDiaDia.readFilters();
+    registrosDiaDia = tablaDiaDia.filterRows(fuente, {
+        query: filtros.query,
+        columnFilters: filtros.columnFilters,
+        predicate: row => row.modulo === modulo
+    });
 
     paginaDiaDia = 1;
-    const hayRegistros = registrosDiaDia.length > 0;
-    if (noRecordsState) noRecordsState.hidden = hayRegistros;
-    if (wrapper) wrapper.style.display = hayRegistros ? 'block' : 'none';
-    if (typeof setTableModuleActive === 'function') setTableModuleActive(hayRegistros);
+    if (wrapper) wrapper.style.display = 'block';
+    if (typeof setTableModuleActive === 'function') setTableModuleActive(true);
     renderizarDiaDia();
 }
 
 function limpiarFiltrosDiaDia() {
     document.getElementById('rep-date-filter').value = fechaActualDiaDia();
     document.getElementById('rep-search-input').value = '';
+    document.querySelectorAll('#tabla-historicos-dia-dia .column-filter').forEach(input => {
+        input.value = '';
+    });
     filtrarHistoricosDiaDia();
 }
 
@@ -119,7 +143,9 @@ function exportarDiaDiaExcel() {
 
     const filas = registrosDiaDia.map((row, index) => ({
         '#': index + 1,
+        'Servicio': row.servicio,
         'Económico': row.economico,
+        'Modelo / Unidad': row.modelo,
         'Fecha': row.fecha,
         'Odómetro': row.odometro
     }));
@@ -143,9 +169,9 @@ function exportarDiaDiaPDF() {
     doc.text(`Parque Vehicular - Histórico de Kilometraje Diario - Módulo ${modulo}`, 14, 14);
     doc.autoTable({
         startY: 20,
-        head: [['#', 'Económico', 'Fecha', 'Odómetro [Km]']],
+        head: [['#', 'Servicio', 'Económico', 'Modelo / Unidad', 'Fecha', 'Odómetro [Km]']],
         body: registrosDiaDia.map((row, index) => [
-            index + 1, row.economico, row.fecha, row.odometro
+            index + 1, row.servicio, row.economico, row.modelo, row.fecha, row.odometro
         ])
     });
     window.open(URL.createObjectURL(doc.output('blob')), '_blank');

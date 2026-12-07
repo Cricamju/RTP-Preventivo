@@ -3,6 +3,21 @@
 let selectedRowIds = new Set();
 let expandedRowIds = new Set();
 let selectionHistoryStack = [];
+let comparisonTableRenderCallback = null;
+
+function setComparisonTableRenderCallback(callback) {
+    comparisonTableRenderCallback = callback;
+}
+
+function refreshComparisonTable() {
+    if (comparisonTableRenderCallback) {
+        comparisonTableRenderCallback();
+    } else if (typeof filterTable === 'function') {
+        filterTable(false);
+    } else if (typeof renderTable === 'function') {
+        renderTable();
+    }
+}
 
 function toggleRowSelection(id, event) {
     if (event) event.stopPropagation();
@@ -18,11 +33,7 @@ function toggleRowSelection(id, event) {
     }
 
     actualizarEstadoFAB();
-    if (typeof filterTable === 'function') {
-        filterTable(false);
-    } else if (typeof renderTable === 'function') {
-        renderTable();
-    }
+    refreshComparisonTable();
 }
 
 function toggleRowExpansion(id) {
@@ -31,7 +42,7 @@ function toggleRowExpansion(id) {
     } else {
         expandedRowIds.add(id);
     }
-    if (typeof renderTable === 'function') renderTable();
+    refreshComparisonTable();
 }
 
 function undoSelection() {
@@ -41,7 +52,7 @@ function undoSelection() {
     }
     selectedRowIds = selectionHistoryStack.pop();
     actualizarEstadoFAB();
-    if (typeof filterTable === 'function') filterTable(false); else if (typeof renderTable === 'function') renderTable();
+    refreshComparisonTable();
     if (typeof showToast === 'function') showToast("↩️ ✅ Selección deshecha con éxito.", "success", 3000);
 }
 
@@ -56,7 +67,7 @@ document.addEventListener('keydown', (e) => {
 function collapseAllSelections() {
     if (expandedRowIds.size === 0) return;
     expandedRowIds.clear();
-    if (typeof renderTable === 'function') renderTable();
+    refreshComparisonTable();
     if (typeof showToast === 'function') showToast("📂 ℹ️ Todas las sub-filas fueron colapsadas.", "info", 3000);
 }
 
@@ -65,7 +76,7 @@ function clearAllSelections() {
     selectedRowIds.clear();
     expandedRowIds.clear();
     actualizarEstadoFAB();
-    if (typeof filterTable === 'function') filterTable(false); else if (typeof renderTable === 'function') renderTable();
+    refreshComparisonTable();
     if (typeof showToast === 'function') showToast("🗑️ ✅ Selecciones y anclajes limpiados.", "success", 3000);
 }
 

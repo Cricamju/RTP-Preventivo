@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../helpers/semaforo_helper.php';
 
 class OdometroController {
     private $pdo;
@@ -124,13 +125,13 @@ class OdometroController {
                             u.pv_modelo::text
                         )) AS modelo,
                         COALESCE(TO_CHAR(u.pv_fecha_alta, 'YYYY-MM-DD'), '') AS fecha_alta,
-                        COALESCE(TO_CHAR(odo.fecha_odo, 'YYYY-MM-DD'), TO_CHAR(mant.fecha_mant, 'YYYY-MM-DD'), '') AS \"fechaActual\",
-                        COALESCE(odo.km_odo, mant.km_mant, 0) AS \"kmActual\",
+                        COALESCE(TO_CHAR(odo.fecha_odo, 'YYYY-MM-DD'), '') AS \"fechaActual\",
+                        odo.km_odo AS \"kmActual\",
                         COALESCE(TO_CHAR(mant.fecha_mant, 'YYYY-MM-DD'), '') AS \"fechaMant\",
-                        COALESCE(mant.km_mant, 0) AS \"kmMant\",
+                        mant.km_mant AS \"kmMant\",
                         CASE 
-                            WHEN mant.km_mant IS NULL OR odo.km_odo IS NULL THEN 0
-                            ELSE ROUND(GREATEST(0, odo.km_odo - mant.km_mant)::numeric, 2)
+                            WHEN mant.km_mant IS NULL OR odo.km_odo IS NULL OR odo.km_odo < mant.km_mant THEN NULL
+                            ELSE ROUND((odo.km_odo - mant.km_mant)::numeric, 2)
                         END AS \"kmAcum\",
                         COALESCE(CURRENT_DATE - mant.fecha_mant::date, 0) AS dias,
                         COALESCE(mant.num_serv, 0) AS servicios,
@@ -158,10 +159,24 @@ class OdometroController {
             ]);
             
             $autobuses = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($autobuses as &$autobus) {
+                $datosDisponibles = is_numeric($autobus['kmActual'])
+                    && is_numeric($autobus['kmMant'])
+                    && (float) $autobus['kmActual'] >= (float) $autobus['kmMant'];
+                $autobus['mantenimientoDisponible'] = $datosDisponibles;
+                $autobus['perfilMantenimiento'] = obtenerPerfilMantenimientoPHP($autobus['modelo']);
+                $autobus['estadoMant'] = calcularSemaforoMantenimientoPHP(
+                    $autobus['kmAcum'],
+                    $autobus['modelo'],
+                    $datosDisponibles
+                );
+            }
+            unset($autobus);
 
             echo json_encode([
                 "status" => "success",
                 "total" => count($autobuses),
+                "catalogoMantenimiento" => obtenerCatalogoMantenimientoPHP(),
                 "data" => $autobuses
             ]);
             exit;

@@ -93,12 +93,12 @@ function rtpListRepairOrders(): array
                 COALESCE(TO_CHAR(oa.orden_reparacion_fecha, 'YYYY-MM-DD'), '') AS fecha_alta,
                 COALESCE(oa.orden_reparacion_numero::text, oa.orden_reparacion_cve::text) AS no_orden,
                 COALESCE(TO_CHAR(odo.fecha_odo, 'DD-MM-YYYY'), TO_CHAR(mant.fecha_mant, 'DD-MM-YYYY'), 'N/A') AS fecha_odo,
-                COALESCE(odo.km_odo, mant.km_mant, 0) AS km_odo_raw,
+                odo.km_odo AS km_odo_raw,
                 COALESCE(TO_CHAR(mant.fecha_mant, 'DD-MM-YYYY'), 'N/A') AS fecha_mant,
-                COALESCE(mant.km_mant, 0) AS km_mant_raw,
+                mant.km_mant AS km_mant_raw,
                 CASE 
-                    WHEN mant.km_mant IS NULL OR odo.km_odo IS NULL THEN 0
-                    ELSE ROUND(GREATEST(0, odo.km_odo - mant.km_mant)::numeric, 2)
+                    WHEN mant.km_mant IS NULL OR odo.km_odo IS NULL OR odo.km_odo < mant.km_mant THEN NULL
+                    ELSE ROUND((odo.km_odo - mant.km_mant)::numeric, 2)
                 END AS km_acum_raw,
                 COALESCE(CURRENT_DATE - mant.fecha_mant::date, 0) AS dias
             FROM ordenes_activas oa
@@ -116,8 +116,11 @@ function rtpListRepairOrders(): array
 
         $resultado = [];
         foreach ($filas as $row) {
-            $kmAcumNum = (float) $row['km_acum_raw'];
-            $semaforo = calcularSemaforoMantenimientoPHP($kmAcumNum, $row['modelo']);
+            $datosDisponibles = is_numeric($row['km_odo_raw'])
+                && is_numeric($row['km_mant_raw'])
+                && (float) $row['km_odo_raw'] >= (float) $row['km_mant_raw'];
+            $kmAcumNum = $row['km_acum_raw'];
+            $semaforo = calcularSemaforoMantenimientoPHP($kmAcumNum, $row['modelo'], $datosDisponibles);
 
             $resultado[] = [
                 'economico'     => $row['economico'],
@@ -128,10 +131,10 @@ function rtpListRepairOrders(): array
                 'fecha_alta'    => $row['fecha_alta'],
                 'no_orden'      => $row['no_orden'],
                 'fecha_odo'     => $row['fecha_odo'],
-                'km_odo'        => number_format((float) $row['km_odo_raw'], 1, '.', ','),
+                'km_odo'        => $datosDisponibles ? number_format((float) $row['km_odo_raw'], 1, '.', ',') : 'N/A',
                 'fecha_mant'    => $row['fecha_mant'],
-                'km_mant'       => number_format((float) $row['km_mant_raw'], 1, '.', ','),
-                'km_acum'       => number_format($kmAcumNum, 1, '.', ','),
+                'km_mant'       => $datosDisponibles ? number_format((float) $row['km_mant_raw'], 1, '.', ',') : 'N/A',
+                'km_acum'       => $datosDisponibles ? number_format((float) $kmAcumNum, 1, '.', ',') : 'N/A',
                 'dias'          => (string) $row['dias'],
             ];
         }

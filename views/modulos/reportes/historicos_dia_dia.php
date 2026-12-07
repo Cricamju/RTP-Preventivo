@@ -3,6 +3,9 @@
 $user_modulo = trim($_SESSION['modulo_usuario'] ?? '');
 $modulo_asignado = rtpNormalizeModuleId($user_modulo);
 $puede_seleccionar_modulo = rtpCanSelectAnyModule();
+$rtpTableEnablePin = true;
+$rtpPaginationWrapperId = 'rep-pagination-wrapper';
+$rtpPaginationControlsId = 'rep-pagination-controls';
 
 global $pdoStaging;
 if (!isset($pdoStaging)) {
@@ -22,7 +25,10 @@ if (isset($pdoStaging)) {
         WITH unidades_activas AS (
             SELECT DISTINCT ON (p.pv_modulo, p.pv_eco)
                 p.pv_modulo,
-                p.pv_eco
+                p.pv_eco,
+                p.pv_modelo,
+                p.pv_tipo_servicio,
+                p.pv_cve_marca_chasis_carroceria
             FROM public.pv p
             WHERE p.pv_estatus = 1
               AND p.pv_cve_tipo_unidad >= 2100
@@ -59,9 +65,23 @@ if (isset($pdoStaging)) {
         SELECT 
             LPAD(u.pv_modulo::text, 2, '0') AS modulo,
             u.pv_eco::text AS economico,
+            CASE
+                WHEN COALESCE(u.pv_tipo_servicio, mcc.tipo_servicio) = 1000 THEN 'METROBUS'
+                ELSE 'RTP'
+            END AS servicio,
+            TRIM(CONCAT_WS(' ',
+                m.marca_nombre,
+                NULLIF(mcc.modelo_chasis, 'PENDIENTE'),
+                NULLIF(mcc.modelo_carroceria, 'PENDIENTE'),
+                u.pv_modelo::text
+            )) AS modelo,
             COALESCE(TO_CHAR(odo.fecha_odo, 'YYYY-MM-DD'), '') AS fecha_odo,
             COALESCE(odo.km_odo, 0) AS odometro
         FROM unidades_activas u
+        LEFT JOIN public.pv_marca_chasis_carroceria mcc
+            ON u.pv_cve_marca_chasis_carroceria = mcc.cve_marca_chasis_carroceria
+        LEFT JOIN public.marca m
+            ON mcc.cve_marca_chasis = m.marca_cve
         LEFT JOIN ultimo_odometro odo ON odo.pv_eco = u.pv_eco
         ORDER BY u.pv_modulo ASC, u.pv_eco ASC
     ";
@@ -73,6 +93,8 @@ if (isset($pdoStaging)) {
             $reporteDiaDiaData[] = [
                 'modulo'    => $row['modulo'],
                 'economico' => $row['economico'],
+                'servicio'  => $row['servicio'],
+                'modelo'    => $row['modelo'],
                 'fecha'     => $row['fecha_odo'],
                 'odometro'  => (float) $row['odometro'],
             ];
@@ -83,10 +105,7 @@ if (isset($pdoStaging)) {
     }
 }
 ?>
-<link rel="stylesheet" href="/static/css/components/table/master-table-layout.css?v=6.0">
-<link rel="stylesheet" href="/static/css/components/table/module-empty-state.css?v=4.0">
-<link rel="stylesheet" href="/static/css/components/table/data-table.css?v=2.0">
-<link rel="stylesheet" href="/static/css/components/table/pagination-fab.css?v=5.0">
+<?php include __DIR__ . '/../../components/table/styles.php'; ?>
 <link rel="stylesheet" href="/static/css/modulos/reportes/reportes.css?v=2.0">
 <link rel="stylesheet" href="/static/css/modulos/reportes/historicos_dia_dia.css?v=3.0">
 
@@ -123,8 +142,8 @@ if (isset($pdoStaging)) {
             <input type="date" id="rep-date-filter" value="<?= htmlspecialchars($fechaCorte, ENT_QUOTES, 'UTF-8') ?>">
         </label>
         <label class="report-filter-field report-economic-filter">
-            <span>Económico</span>
-            <input type="search" id="rep-search-input" placeholder="Todos" onkeydown="if(event.key==='Enter') filtrarHistoricosDiaDia()">
+            <span>Búsqueda general</span>
+            <input type="search" id="rep-search-input" placeholder="Económico, modelo, servicio..." onkeydown="if(event.key==='Enter') filtrarHistoricosDiaDia()">
         </label>
         <div class="report-filter-actions">
             <button type="button" class="report-filter-button primary" onclick="filtrarHistoricosDiaDia()">Filtrar</button>
@@ -139,20 +158,26 @@ if (isset($pdoStaging)) {
         <h3>Históricos KM Día Día</h3>
         <p>Seleccione un módulo para consultar el registro diario de odómetro y operación de las unidades.</p>
     </div>
-    <div id="rep-no-records" class="module-empty-card no-records-card" hidden>
-        <div class="empty-icon">📭</div>
-        <h3>No hay registros</h3>
-        <p>No se encontraron datos para la fecha y filtros seleccionados.</p>
-    </div>
-
     <div class="master-table-wrapper" id="rep-table-wrapper" style="display: none;">
         <table class="excel-table reporte-table" id="tabla-historicos-dia-dia">
             <thead>
                 <tr>
+                    <th class="pin-column" title="Fijar fila arriba">📌</th>
                     <th>#</th>
-                    <th>ECONÓMICO</th>
-                    <th>FECHA</th>
-                    <th>ODÓMETRO</th>
+                    <th data-sort-col="servicio">SERVICIO</th>
+                    <th data-sort-col="economico">ECONÓMICO</th>
+                    <th data-sort-col="modelo">MODELO / UNIDAD</th>
+                    <th data-sort-col="fecha">FECHA</th>
+                    <th data-sort-col="odometro">ODÓMETRO</th>
+                </tr>
+                <tr class="header-filter-row">
+                    <th>-</th>
+                    <th>-</th>
+                    <th><input type="search" class="column-filter" placeholder="Servicio..." data-col="servicio"></th>
+                    <th><input type="search" class="column-filter" placeholder="Económico..." data-col="economico"></th>
+                    <th><input type="search" class="column-filter" placeholder="Modelo..." data-col="modelo"></th>
+                    <th><input type="search" class="column-filter" placeholder="Fecha..." data-col="fecha"></th>
+                    <th><input type="search" class="column-filter" placeholder="Odómetro..." data-col="odometro"></th>
                 </tr>
             </thead>
             <tbody id="tbody-historicos-dia-dia"></tbody>
@@ -160,9 +185,8 @@ if (isset($pdoStaging)) {
     </div>
 </div>
 
-<div class="pagination-wrapper" id="rep-pagination-wrapper">
-    <div class="pagination-container" id="rep-pagination-controls"></div>
-</div>
+<?php include __DIR__ . '/../../components/table/pagination.php'; ?>
+<?php include __DIR__ . '/../../components/table/comparison_fab.php'; ?>
 
 <script>
     const repUserModulo = <?= json_encode($user_modulo, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
@@ -172,5 +196,5 @@ if (isset($pdoStaging)) {
     console.error("SQL Error Históricos Día Día:", <?= json_encode($errorSqlDiaDia) ?>);
     <?php endif; ?>
 </script>
-<script src="/static/js/components/pagination-fab.js?v=7.0"></script>
-<script src="/static/js/modulos/reportes/historicos_dia_dia.js?v=6.0"></script>
+<?php include __DIR__ . '/../../components/table/scripts.php'; ?>
+<script src="/static/js/modulos/reportes/historicos_dia_dia.js?v=9.0"></script>

@@ -118,6 +118,14 @@ function setTableModuleActive(isActive) {
             const table = tableWrapper.querySelector('table');
             if (table) {
                 const tbody = table.tBodies[0];
+                if (tbody?.querySelector('.table-empty-state-row')) {
+                    requestAnimationFrame(() => {
+                        if (!document.body.classList.contains('table-module-active')) return;
+                        const canScroll = tableWrapper.scrollHeight > tableWrapper.clientHeight + 2;
+                        document.body.classList.toggle('show-footer', !canScroll);
+                    });
+                    return;
+                }
                 const rows = tbody?.querySelectorAll('tr:not(.table-end-filler)').length || 0;
                 if (!rows) return;
                 if (tbody.querySelector('.table-end-filler')) {

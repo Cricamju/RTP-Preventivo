@@ -1,22 +1,10 @@
 <?php
 // views/modulos/ordenes_reparacion.php
-function obtenerPdfManualOrden($modelo) {
-    $m = strtolower($modelo);
-    if (strpos($m, 'biarticulado') !== false) return 'biarticulado.pdf';
-    if (strpos($m, 'articulado') !== false) return 'articulado.pdf';
-    if (strpos($m, 'yutong') !== false) return 'yutong_2.pdf';
-    if (strpos($m, 'dina') !== false) return 'Dina.pdf';
-    if (strpos($m, 'masa') !== false) return 'MASA.pdf';
-    if (strpos($m, 'cosmopolitan') !== false) return 'Cosmopolitan.pdf';
-    if (strpos($m, 'procity') !== false) return 'procity2016.pdf';
-    if (strpos($m, 'mercedes') || strpos($m, 'mb_torino') !== false) return 'MB_TORINO.pdf';
-    if (strpos($m, 'torino') !== false) return 'torino_volvo.pdf';
-    return 'Acces2020.pdf';
-}
+require_once __DIR__ . '/../../helpers/semaforo_helper.php';
 ?>
 <link rel="stylesheet" href="/static/css/components/table/module-empty-state.css?v=4.0">
-<link rel="stylesheet" href="/static/css/components/table/master-table-layout.css?v=7.0">
-<link rel="stylesheet" href="/static/css/components/table/data-table.css?v=2.0">
+<link rel="stylesheet" href="/static/css/components/table/master-table-layout.css?v=9.0">
+<link rel="stylesheet" href="/static/css/components/table/data-table.css?v=8.0">
 <link rel="stylesheet" href="/static/css/components/table/pagination-fab.css?v=5.0">
 <link rel="stylesheet" href="/static/css/modulos/ordenes_reparacion.css?v=6.0">
 
@@ -114,7 +102,8 @@ function obtenerPdfManualOrden($modelo) {
             <tbody id="body-ordenes">
                 <?php if (!empty($ordenes)): ?>
                     <?php foreach ($ordenes as $index => $ord): 
-                        $pdfFile = obtenerPdfManualOrden($ord['modelo']);
+                        $perfilMantenimiento = obtenerPerfilMantenimientoPHP($ord['modelo']);
+                        $pdfFile = $perfilMantenimiento['manual'] ?? null;
                         $colorClass = $ord['color'] ?? 'verde';
                     ?>
                         <tr class="row-semaforo-<?php echo $colorClass; ?>" data-modulo="<?php echo htmlspecialchars($ord['modulo']); ?>">
@@ -141,7 +130,11 @@ function obtenerPdfManualOrden($modelo) {
                             </td>
                             <!-- 🖨️ Botón Imprimir PDF Manual Correspondiente -->
                             <td style="text-align: center;">
+                                <?php if ($pdfFile !== null): ?>
                                 <a href="/assets/pdfs_gsp/<?php echo $pdfFile; ?>" target="_blank" class="btn-action-icon" title="Imprimir Manual G.S.P. (<?php echo htmlspecialchars($ord['modelo']); ?>)">🖨️</a>
+                                <?php else: ?>
+                                <span class="semaforo-badge-cell gris">No disponible</span>
+                                <?php endif; ?>
                             </td>
                             <!-- ✏️ Botón Editar -->
                             <td style="text-align: center;">
@@ -293,5 +286,5 @@ function obtenerPdfManualOrden($modelo) {
     }
 </script>
 
-<script src="/static/js/components/pagination-fab.js?v=7.0"></script>
+<script src="/static/js/components/pagination-fab.js?v=9.0"></script>
 <script src="/static/js/modulos/ordenes_reparacion.js?v=2.0"></script>

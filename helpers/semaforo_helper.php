@@ -1,111 +1,224 @@
 <?php
 // helpers/semaforo_helper.php
 
-// Obtener intervalo base y reglas según el modelo de autobús
-function obtenerIntervaloBaseYModeloPHP($modelo) {
-    if (!$modelo) return ['intervalo' => 5000, 'tipo' => 'volvo_sencillo'];
-    $m = strtolower($modelo);
-    if (strpos($m, 'yutong') !== false) return ['intervalo' => 15000, 'tipo' => 'yutong'];
-    if (strpos($m, 'dina') !== false) return ['intervalo' => 15000, 'tipo' => 'dina'];
-    if (strpos($m, 'masa') !== false) return ['intervalo' => 12000, 'tipo' => 'masa'];
-    if (strpos($m, 'cosmopolitan') !== false) return ['intervalo' => 10000, 'tipo' => 'cosmopolitan'];
-    return ['intervalo' => 5000, 'tipo' => 'volvo_sencillo'];
-}
-
-// Obtener la combinación exacta de servicios según el kilometraje acumulado
-function obtenerCombinacionServiciosPHP($kmAcum, $modelo) {
-    $k = round(floatval($kmAcum));
-    $info = obtenerIntervaloBaseYModeloPHP($modelo);
-    $tipo = $info['tipo'];
-    
-    $letras = [];
-    if ($tipo === 'yutong' || $tipo === 'dina') {
-        $ciclo = $k % 480000;
-        if ($ciclo === 0 && $k > 0) return ['letras' => ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], 'proximoKm' => $k];
-        
-        if ($k % 15000 === 0) $letras[] = 'A';
-        if ($k % 30000 === 0) $letras[] = 'B';
-        if ($k % 45000 === 0) $letras[] = 'C';
-        if ($k % 60000 === 0) $letras[] = 'D';
-        if ($k % 90000 === 0) $letras[] = 'E';
-        if ($k % 120000 === 0) $letras[] = 'F';
-        if ($k % 240000 === 0) $letras[] = 'G';
-        if ($k % 480000 === 0) $letras[] = 'H';
-        
-        if (empty($letras)) {
-            $resto = $k % 15000;
-            $letras[] = ($resto < 7500) ? 'A' : 'B';
-        }
-    } elseif ($tipo === 'masa') {
-        if ($k % 12000 === 0) $letras[] = 'A';
-        if ($k % 24000 === 0) $letras[] = 'B';
-        if ($k % 36000 === 0) $letras[] = 'C';
-        if ($k % 48000 === 0) $letras[] = 'D';
-        if ($k % 60000 === 0) $letras[] = 'E';
-        if ($k % 72000 === 0) $letras[] = 'F';
-        if ($k % 96000 === 0) $letras[] = 'G';
-        if ($k % 120000 === 0) $letras[] = 'H';
-        if (empty($letras)) $letras[] = 'A';
-    } elseif ($tipo === 'cosmopolitan') {
-        if ($k % 10000 === 0) $letras[] = 'A';
-        if ($k % 20000 === 0) $letras[] = 'B';
-        if ($k % 30000 === 0) $letras[] = 'C';
-        if ($k % 60000 === 0) $letras[] = 'D';
-        if ($k % 90000 === 0) $letras[] = 'E';
-        if ($k % 120000 === 0) $letras[] = 'F';
-        if ($k % 240000 === 0) $letras[] = 'G';
-        if ($k % 480000 === 0) $letras[] = 'H';
-        if (empty($letras)) $letras[] = 'A';
-    } else {
-        if ($k % 5000 === 0) $letras[] = 'A';
-        if ($k % 15000 === 0) $letras[] = 'B';
-        if ($k % 20000 === 0) $letras[] = 'C';
-        if ($k % 30000 === 0) $letras[] = 'D';
-        if ($k % 45000 === 0) $letras[] = 'E';
-        if ($k % 60000 === 0) $letras[] = 'F';
-        if ($k % 120000 === 0) $letras[] = 'G';
-        if ($k % 240000 === 0) $letras[] = 'H';
-        if ($k % 480000 === 0) $letras[] = 'I';
-        if (empty($letras)) $letras[] = 'A';
-    }
-    
+function obtenerCatalogoMantenimientoPHP(): array
+{
     return [
-        'letras' => $letras,
-        'servicioTexto' => implode(' + ', $letras)
+        [
+            'id' => 'biarticulado',
+            'alias' => ['biarticulado'],
+            'manual' => 'biarticulado.pdf',
+            'servicios' => ['A' => 5000, 'B' => 10000, 'C' => 20000, 'D' => 30000, 'E' => 60000, 'F' => 90000, 'G' => 120000, 'H' => 180000, 'I' => 240000, 'J' => 480000],
+        ],
+        [
+            'id' => 'articulado',
+            'alias' => ['articulado'],
+            'manual' => 'articulado.pdf',
+            'servicios' => ['A' => 15000, 'B' => 30000, 'C' => 45000, 'D' => 60000, 'E' => 90000, 'F' => 120000, 'G' => 180000, 'H' => 240000, 'I' => 480000],
+        ],
+        [
+            'id' => 'yutong',
+            'alias' => ['yutong'],
+            'manual' => 'yutong_2.pdf',
+            'servicios' => ['A' => 15000, 'B' => 30000, 'C' => 45000, 'D' => 60000, 'E' => 90000, 'F' => 120000, 'G' => 240000, 'H' => 480000],
+        ],
+        [
+            'id' => 'dina',
+            'alias' => ['dina'],
+            'manual' => 'Dina.pdf',
+            'servicios' => ['A' => 15000, 'B' => 30000, 'C' => 45000, 'D' => 60000, 'E' => 90000, 'F' => 120000, 'G' => 240000, 'H' => 480000],
+        ],
+        [
+            'id' => 'masa',
+            'alias' => ['masa'],
+            'manual' => 'MASA.pdf',
+            'servicios' => ['A' => 12000, 'B' => 24000, 'C' => 36000, 'D' => 48000, 'E' => 60000, 'F' => 72000, 'G' => 96000, 'H' => 120000, 'I' => 240000, 'J' => 480000],
+        ],
+        [
+            'id' => 'cosmopolitan',
+            'alias' => ['cosmopolitan'],
+            'manual' => 'Cosmopolitan.pdf',
+            'servicios' => ['A' => 10000, 'B' => 20000, 'C' => 30000, 'D' => 60000, 'E' => 90000, 'F' => 120000, 'G' => 240000, 'H' => 480000],
+        ],
+        [
+            'id' => 'mercedes_torino',
+            'alias' => ['torino'],
+            'requiereUno' => ['mercedes', 'mb'],
+            'manual' => 'MB_TORINO.pdf',
+            'servicios' => ['A' => 5000, 'B' => 10000, 'C' => 15000, 'D' => 20000, 'E' => 30000, 'F' => 60000, 'G' => 120000, 'H' => 180000, 'I' => 240000, 'J' => 480000],
+        ],
+        [
+            'id' => 'volvo_torino',
+            'alias' => ['torino'],
+            'excluye' => ['mercedes', 'mb'],
+            'manual' => 'torino_volvo.pdf',
+            'servicios' => ['A' => 5000, 'B' => 15000, 'C' => 20000, 'D' => 30000, 'E' => 45000, 'F' => 60000, 'G' => 120000, 'H' => 240000, 'I' => 480000],
+        ],
+        [
+            'id' => 'procity',
+            'alias' => ['procity'],
+            'manual' => 'procity2016.pdf',
+            'servicios' => ['A' => 5000, 'B' => 15000, 'C' => 20000, 'D' => 30000, 'E' => 45000, 'F' => 60000, 'G' => 120000, 'H' => 240000, 'I' => 480000],
+        ],
+        [
+            'id' => 'access',
+            'alias' => ['access', 'acces'],
+            'manual' => 'Acces2020.pdf',
+            'servicios' => ['A' => 5000, 'B' => 15000, 'C' => 20000, 'D' => 30000, 'E' => 45000, 'F' => 60000, 'G' => 120000, 'H' => 240000, 'I' => 480000],
+        ],
     ];
 }
 
-// Calcular el color del semáforo y la prioridad normativa oficial
-function calcularSemaforoMantenimientoPHP($kmAcum, $modelo) {
-    $k = floatval($kmAcum);
-    $info = obtenerIntervaloBaseYModeloPHP($modelo);
-    $intervalo = $info['intervalo'];
-    
-    $remainder = fmod($k, $intervalo);
-    $nextMilestone = (floor($k / $intervalo) + 1) * $intervalo;
-    $distToNext = $nextMilestone - $k;
+function obtenerPerfilMantenimientoPHP($modelo): ?array
+{
+    $nombre = strtolower(trim((string) $modelo));
+    if ($nombre === '') {
+        return null;
+    }
 
-    $servInfo = obtenerCombinacionServiciosPHP($nextMilestone, $modelo);
-    $tipoServicioStr = $servInfo['servicioTexto'];
+    foreach (obtenerCatalogoMantenimientoPHP() as $perfil) {
+        $coincide = false;
+        foreach ($perfil['alias'] as $alias) {
+            if (strpos($nombre, $alias) !== false) {
+                $coincide = true;
+                break;
+            }
+        }
 
-    $colorSemaforo = "verde"; 
-    $etiquetaSemaforo = "Óptimo ($tipoServicioStr)";
+        if (!$coincide) {
+            continue;
+        }
 
-    if ($distToNext <= 1000 && $distToNext >= 0) {
-        $colorSemaforo = "amarillo";  
-        $etiquetaSemaforo = "Próximo ($tipoServicioStr)";
-    } elseif ($remainder > 0 && $remainder <= 3000) {
-        $colorSemaforo = "rojo";      
-        $etiquetaSemaforo = "Vencido ($tipoServicioStr)";
-    } else {
-        $colorSemaforo = "verde";     
-        $etiquetaSemaforo = "Seguro ($tipoServicioStr)";
+        foreach ($perfil['requiere'] ?? [] as $requisito) {
+            if (strpos($nombre, $requisito) === false) {
+                $coincide = false;
+                break;
+            }
+        }
+
+        if ($coincide && !empty($perfil['requiereUno'])) {
+            $coincide = false;
+            foreach ($perfil['requiereUno'] as $requisito) {
+                if (strpos($nombre, $requisito) !== false) {
+                    $coincide = true;
+                    break;
+                }
+            }
+        }
+
+        foreach ($perfil['excluye'] ?? [] as $exclusion) {
+            if (strpos($nombre, $exclusion) !== false) {
+                $coincide = false;
+                break;
+            }
+        }
+
+        if ($coincide) {
+            return $perfil;
+        }
+    }
+
+    return null;
+}
+
+function normalizarKilometrajePHP($kilometraje): ?float
+{
+    if (is_numeric($kilometraje)) {
+        return (float) $kilometraje;
+    }
+
+    if (!is_string($kilometraje)) {
+        return null;
+    }
+
+    $valor = trim($kilometraje);
+    if (!preg_match('/^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/', $valor)) {
+        return null;
+    }
+
+    return (float) str_replace(',', '', $valor);
+}
+
+function obtenerCombinacionServiciosPHP($kmAcum, $modelo): array
+{
+    $perfil = obtenerPerfilMantenimientoPHP($modelo);
+    $kilometraje = normalizarKilometrajePHP($kmAcum);
+    if ($perfil === null || $kilometraje === null) {
+        return ['letras' => [], 'proximoKm' => null, 'servicioTexto' => 'No disponible'];
+    }
+
+    $km = max(0, (int) round($kilometraje));
+    $letras = [];
+    foreach ($perfil['servicios'] as $letra => $intervalo) {
+        if ($km > 0 && $km % $intervalo === 0) {
+            $letras[] = $letra;
+        }
     }
 
     return [
-        'color' => $colorSemaforo,
-        'texto' => $etiquetaSemaforo,
-        'servicioTexto' => $tipoServicioStr,
-        'metaKm' => $nextMilestone 
+        'letras' => $letras,
+        'proximoKm' => $km,
+        'servicioTexto' => implode(' + ', $letras),
+    ];
+}
+
+function calcularSemaforoMantenimientoPHP($kmAcum, $modelo, bool $datosDisponibles = true): array
+{
+    $perfil = obtenerPerfilMantenimientoPHP($modelo);
+    $kilometraje = normalizarKilometrajePHP($kmAcum);
+    if ($perfil === null || !$datosDisponibles || $kilometraje === null || $kilometraje < 0) {
+        return [
+            'disponible' => false,
+            'color' => 'gris',
+            'texto' => 'No disponible',
+            'servicioTexto' => 'No disponible',
+            'metaKm' => null,
+            'numLetras' => 0,
+            'prioridad' => 99,
+        ];
+    }
+
+    $km = $kilometraje;
+    $intervaloBase = min($perfil['servicios']);
+    $ultimoHito = (int) floor($km / $intervaloBase) * $intervaloBase;
+    $tolerancia = 500;
+
+    if ($ultimoHito > 0) {
+        $metaKm = $ultimoHito;
+        $servInfo = obtenerCombinacionServiciosPHP($metaKm, $modelo);
+        $distanciaDesdeHito = $km - $metaKm;
+
+        if ($distanciaDesdeHito <= $tolerancia) {
+            $color = 'amarillo';
+            $estado = 'Próximo';
+            $prioridad = 2;
+        } else {
+            $color = 'rojo';
+            $estado = 'Vencido';
+            $prioridad = 1;
+        }
+    } else {
+        $metaKm = $intervaloBase;
+        $servInfo = obtenerCombinacionServiciosPHP($metaKm, $modelo);
+        if ($metaKm - $km <= 1000) {
+            $color = 'amarillo';
+            $estado = 'Próximo';
+            $prioridad = 2;
+        } else {
+            $color = 'verde';
+            $estado = 'Seguro';
+            $prioridad = 3;
+        }
+    }
+
+    $servicioTexto = $servInfo['servicioTexto'];
+    return [
+        'disponible' => true,
+        'color' => $color,
+        'texto' => "$estado ($servicioTexto)",
+        'servicioTexto' => $servicioTexto,
+        'metaKm' => $metaKm,
+        'numLetras' => count($servInfo['letras']),
+        'prioridad' => $prioridad,
     ];
 }

@@ -2,10 +2,24 @@
 let registrosHistKmPrev = [];
 let paginaHistKmPrev = 1;
 const filasPorPaginaHistKmPrev = 50;
-
-function normalizarRep(txt) {
-    return (txt || '').toString().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-}
+const tablaHistKmPrev = createRtpDataTable({
+    tableId: 'tabla-historicos-km-prev',
+    bodyId: 'tbody-historicos-km-prev',
+    wrapperId: 'rep-table-wrapper',
+    paginationWrapperId: 'rep-pagination-wrapper',
+    paginationContainerId: 'rep-pagination-controls',
+    rowsPerPage: filasPorPaginaHistKmPrev,
+    searchInputId: 'rep-search-input',
+    defaultSortColumn: 'economico',
+    getRowId: row => `${row.modulo}-${row.economico}`,
+    onFilterChange: () => filtrarHistoricosKmPrev(false),
+    onSelectionChange: () => renderizarHistKmPrev(),
+    onSortChange: (column, direction) => {
+        registrosHistKmPrev = tablaHistKmPrev.sortRows(registrosHistKmPrev, column, direction);
+        paginaHistKmPrev = 1;
+        renderizarHistKmPrev();
+    }
+});
 
 function fechaVisibleHistKm(fecha) {
     if (!fecha) return '—';
@@ -26,13 +40,25 @@ function renderizarHistKmPrev() {
     if (!tbody) return;
 
     tbody.innerHTML = '';
-    const inicio = (paginaHistKmPrev - 1) * filasPorPaginaHistKmPrev;
-    const filas = registrosHistKmPrev.slice(inicio, inicio + filasPorPaginaHistKmPrev);
+    if (!registrosHistKmPrev.length) {
+        tablaHistKmPrev.renderEmptyState({
+            icon: '🔎',
+            title: 'No hay resultados',
+            message: 'Ajuste los filtros para volver a ver registros.'
+        });
+        return;
+    }
 
-    filas.forEach((row, index) => {
+    const pagina = tablaHistKmPrev.getPage(registrosHistKmPrev, selectedRowIds, paginaHistKmPrev);
+    paginaHistKmPrev = pagina.currentPage;
+    let indiceSinFijar = 0;
+
+    pagina.rows.forEach(row => {
+        const fijada = tablaHistKmPrev.isPinned(row);
         const tr = document.createElement('tr');
+        if (fijada) tr.classList.add('row-pinned-top');
         tr.innerHTML = `
-            <td>${inicio + index + 1}</td>
+            <td>${fijada ? '📌' : (pagina.startIndex + indiceSinFijar++ + 1)}</td>
             <td><strong>${row.economico}</strong></td>
             <td>${fechaVisibleHistKm(row.fecha)}</td>
             <td>${Number(row.odometro).toLocaleString('es-MX', { maximumFractionDigits: 2 })}</td>
@@ -43,39 +69,34 @@ function renderizarHistKmPrev() {
             <td>${Number(row.ultimoMantKm || 0).toLocaleString('es-MX', { maximumFractionDigits: 2 })}</td>
             <td>${row.serviciosEfectuados}</td>
         `;
+        tr.children[0].after(tablaHistKmPrev.createServiceCell(row.servicio));
+        const modeloCell = document.createElement('td');
+        modeloCell.textContent = row.modelo || '—';
+        tr.children[2].after(modeloCell);
+        tr.prepend(tablaHistKmPrev.createPinCell(row));
         tbody.appendChild(tr);
     });
 
-    if (typeof renderPaginationFAB === 'function') {
-        renderPaginationFAB(
-            'rep-pagination-controls',
-            registrosHistKmPrev.length,
-            filasPorPaginaHistKmPrev,
-            paginaHistKmPrev,
-            (page) => {
-                paginaHistKmPrev = page;
-                renderizarHistKmPrev();
-            }
-        );
-    }
-    if (typeof updateTableEndFiller === 'function') {
-        updateTableEndFiller(
-            document.getElementById('rep-table-wrapper'),
-            document.getElementById('tabla-historicos-km-prev')
-        );
-    }
+    tablaHistKmPrev.updatePinnedRowOffsets();
+    tablaHistKmPrev.renderPagination(pagina.unpinnedRows.length, pagina.currentPage, page => {
+        paginaHistKmPrev = page;
+        renderizarHistKmPrev();
+    });
+    updateTableEndFiller(
+        document.getElementById('rep-table-wrapper'),
+        document.getElementById('tabla-historicos-km-prev')
+    );
 }
 
-function filtrarHistoricosKmPrev() {
+function filtrarHistoricosKmPrev(revisarFecha = true) {
     const modulo = document.getElementById('rep-modulo-select')?.value || '';
     const fecha = document.getElementById('rep-date-filter').value;
-    const economico = normalizarRep(document.getElementById('rep-search-input').value.trim());
     const emptyState = document.getElementById('rep-empty-state');
-    const noRecordsState = document.getElementById('rep-no-records');
     const wrapper = document.getElementById('rep-table-wrapper');
 
     // Si el usuario eligió una fecha distinta a la consultada en PHP, recargar con la nueva fecha de corte
     if (fecha && typeof repFechaCorteInicial !== 'undefined' && fecha !== repFechaCorteInicial) {
+        if (!revisarFecha) return;
         const params = new URLSearchParams(window.location.search);
         params.set('fecha', fecha);
         if (modulo) params.set('modulo', modulo);
@@ -87,10 +108,10 @@ function filtrarHistoricosKmPrev() {
         registrosHistKmPrev = [];
         paginaHistKmPrev = 1;
         if (emptyState) emptyState.hidden = false;
-        if (noRecordsState) noRecordsState.hidden = true;
         if (wrapper) wrapper.style.display = 'none';
         if (typeof setTableModuleActive === 'function') setTableModuleActive(false);
-        renderizarHistKmPrev();
+        document.getElementById('tbody-historicos-km-prev').replaceChildren();
+        tablaHistKmPrev.renderPagination(0, 1, () => {});
         return;
     }
 
@@ -99,16 +120,16 @@ function filtrarHistoricosKmPrev() {
     const fuente = typeof reporteHistorialOdometro !== 'undefined'
         ? reporteHistorialOdometro
         : [];
-    registrosHistKmPrev = fuente
-        .filter(row => row.modulo === modulo
-            && (!economico || normalizarRep(row.economico).includes(economico)))
-        .sort((a, b) => Number(a.economico) - Number(b.economico));
+    const filtros = tablaHistKmPrev.readFilters();
+    registrosHistKmPrev = tablaHistKmPrev.filterRows(fuente, {
+        query: filtros.query,
+        columnFilters: filtros.columnFilters,
+        predicate: row => row.modulo === modulo
+    });
 
     paginaHistKmPrev = 1;
-    const hayRegistros = registrosHistKmPrev.length > 0;
-    if (noRecordsState) noRecordsState.hidden = hayRegistros;
-    if (wrapper) wrapper.style.display = hayRegistros ? 'block' : 'none';
-    if (typeof setTableModuleActive === 'function') setTableModuleActive(hayRegistros);
+    if (wrapper) wrapper.style.display = 'block';
+    if (typeof setTableModuleActive === 'function') setTableModuleActive(true);
     renderizarHistKmPrev();
 }
 
@@ -116,6 +137,9 @@ function limpiarFiltrosHistKmPrev() {
     const hoy = fechaActualHistKm();
     document.getElementById('rep-date-filter').value = hoy;
     document.getElementById('rep-search-input').value = '';
+    document.querySelectorAll('#tabla-historicos-km-prev .column-filter').forEach(input => {
+        input.value = '';
+    });
     filtrarHistoricosKmPrev();
 }
 
@@ -127,7 +151,9 @@ function exportarHistKmPrevExcel() {
 
     const filas = registrosHistKmPrev.map((row, index) => ({
         '#': index + 1,
+        'Servicio': row.servicio,
         'Económico': row.economico,
+        'Modelo / Unidad': row.modelo,
         'Fecha odómetro': row.fecha,
         'Kilometraje [Km]': row.odometro,
         'Kilometraje acumulado [Km]': row.kmAcumulado,
@@ -157,9 +183,9 @@ function exportarHistKmPrevPDF() {
     doc.text(`Parque Vehicular - Histórico de Kilometraje y Servicios Preventivos - Módulo ${modulo}`, 14, 14);
     doc.autoTable({
         startY: 20,
-        head: [['#', 'Económico', 'Fecha odómetro', 'Odómetro [Km]', 'Km acumulado', 'Fecha orden', 'Folio', 'Fecha mant.', 'Km mant.', 'Servicios']],
+        head: [['#', 'Servicio', 'Económico', 'Modelo / Unidad', 'Fecha odómetro', 'Odómetro [Km]', 'Km acumulado', 'Fecha orden', 'Folio', 'Fecha mant.', 'Km mant.', 'Servicios']],
         body: registrosHistKmPrev.map((row, index) => [
-            index + 1, row.economico, row.fecha, row.odometro, row.kmAcumulado,
+            index + 1, row.servicio, row.economico, row.modelo, row.fecha, row.odometro, row.kmAcumulado,
             row.ordenFecha, row.ordenFolio || '—', row.ultimoMantFecha, row.ultimoMantKm, row.serviciosEfectuados
         ]),
         styles: { fontSize: 7 },

@@ -3,6 +3,9 @@
 $user_modulo = trim($_SESSION['modulo_usuario'] ?? '');
 $modulo_asignado = rtpNormalizeModuleId($user_modulo);
 $puede_seleccionar_modulo = rtpCanSelectAnyModule();
+$rtpTableEnablePin = true;
+$rtpPaginationWrapperId = 'rep-pagination-wrapper';
+$rtpPaginationControlsId = 'rep-pagination-controls';
 
 require_once __DIR__ . '/../../../helpers/semaforo_helper.php';
 global $pdoStaging;
@@ -18,6 +21,10 @@ if (isset($pdoStaging)) {
         SELECT 
             LPAD(mor.mod_clave::text, 2, '0') AS modulo,
             mor.pv_eco::text AS economico,
+            CASE
+                WHEN COALESCE(p.pv_tipo_servicio, mcc.tipo_servicio) = 1000 THEN 'METROBUS'
+                ELSE 'RTP'
+            END AS servicio,
             COALESCE(mor.orden_reparacion_numero::text, mor.orden_reparacion_cve::text) AS no_orden,
             TRIM(CONCAT_WS(' ', 
                 m.marca_nombre, 
@@ -31,9 +38,11 @@ if (isset($pdoStaging)) {
             COALESCE(mp.mantenimiento_km, k.pv_km_odometro_actual, mbk.mb_km_odometro_actual, 0) AS km_ingreso,
             COALESCE(TO_CHAR(mor.orden_reparacion_fecha_sale_taller, 'YYYY-MM-DD'), '') AS fecha_salida,
             CASE 
-                WHEN mp.mantenimiento_km IS NOT NULL AND COALESCE(k.pv_km_odometro_actual, mbk.mb_km_odometro_actual) IS NOT NULL 
-                THEN ROUND(GREATEST(0, COALESCE(k.pv_km_odometro_actual, mbk.mb_km_odometro_actual) - mp.mantenimiento_km)::numeric, 2)
-                ELSE 0 
+                WHEN mp.mantenimiento_km IS NULL
+                  OR COALESCE(k.pv_km_odometro_actual, mbk.mb_km_odometro_actual) IS NULL
+                  OR COALESCE(k.pv_km_odometro_actual, mbk.mb_km_odometro_actual) < mp.mantenimiento_km
+                THEN NULL
+                ELSE ROUND((COALESCE(k.pv_km_odometro_actual, mbk.mb_km_odometro_actual) - mp.mantenimiento_km)::numeric, 2)
             END AS km_acum
         FROM public.mantenimiento_orden_reparacion mor
         INNER JOIN public.pv p 
@@ -56,10 +65,16 @@ if (isset($pdoStaging)) {
     try {
         $stmt = $pdoStaging->query($sqlServicios);
         while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-            $semaforo = calcularSemaforoMantenimientoPHP((float) $row['km_acum'], $row['modelo']);
+            $semaforo = calcularSemaforoMantenimientoPHP(
+                $row['km_acum'],
+                $row['modelo'],
+                is_numeric($row['km_acum'])
+            );
             $reporteServiciosData[] = [
                 'modulo'        => $row['modulo'],
                 'economico'     => $row['economico'],
+                'servicio'      => $row['servicio'],
+                'modelo'        => $row['modelo'],
                 'noOrden'       => $row['no_orden'],
                 'tipoServicio'  => $semaforo['servicioTexto'],
                 'fechaCreacion' => $row['fecha_creacion'],
@@ -75,10 +90,7 @@ if (isset($pdoStaging)) {
     }
 }
 ?>
-<link rel="stylesheet" href="/static/css/components/table/master-table-layout.css?v=6.0">
-<link rel="stylesheet" href="/static/css/components/table/module-empty-state.css?v=4.0">
-<link rel="stylesheet" href="/static/css/components/table/data-table.css?v=2.0">
-<link rel="stylesheet" href="/static/css/components/table/pagination-fab.css?v=5.0">
+<?php include __DIR__ . '/../../components/table/styles.php'; ?>
 <link rel="stylesheet" href="/static/css/modulos/reportes/reportes.css?v=2.0">
 <link rel="stylesheet" href="/static/css/modulos/reportes/servicios_preventivos.css?v=3.0">
 
@@ -120,7 +132,7 @@ if (isset($pdoStaging)) {
         </label>
         <label class="report-filter-field">
             <span>Folio / fecha</span>
-            <input type="search" id="rep-filtro-valor" placeholder="Opcional" onkeydown="if(event.key==='Enter') filtrarServiciosPreventivos()">
+            <input type="search" id="rep-filtro-valor" placeholder="Opcional">
         </label>
         <label class="report-filter-field">
             <span>Mes</span>
@@ -138,8 +150,8 @@ if (isset($pdoStaging)) {
             <input type="number" id="rep-anio" min="2020" max="2100">
         </label>
         <label class="report-filter-field report-economic-filter">
-            <span>Económico</span>
-            <input type="search" id="rep-search-input" placeholder="Todos" onkeydown="if(event.key==='Enter') filtrarServiciosPreventivos()">
+            <span>Búsqueda general</span>
+            <input type="search" id="rep-search-input" placeholder="Económico, modelo, servicio...">
         </label>
         <div class="report-filter-actions">
             <button type="button" class="report-filter-button primary" onclick="filtrarServiciosPreventivos()">Filtrar</button>
@@ -154,29 +166,40 @@ if (isset($pdoStaging)) {
         <h3>Servicios Preventivos</h3>
         <p>Seleccione un módulo para consultar y exportar el detalle de servicios preventivos programados y ejecutados.</p>
     </div>
-    <div id="rep-no-records" class="module-empty-card no-records-card" hidden>
-        <div class="empty-icon">📭</div>
-        <h3>No hay registros</h3>
-        <p>No se encontraron servicios para los filtros seleccionados.</p>
-    </div>
-
     <div class="master-table-wrapper" id="rep-table-wrapper" style="display: none;">
         <table class="excel-table reporte-table" id="tabla-servicios-preventivos">
             <thead>
                 <tr>
+                    <th rowspan="2" class="pin-column" title="Fijar fila arriba">📌</th>
                     <th rowspan="2">#</th>
-                    <th rowspan="2">ECONÓMICO</th>
+                    <th rowspan="2" data-sort-col="servicio">SERVICIO</th>
+                    <th rowspan="2" data-sort-col="economico">ECONÓMICO</th>
+                    <th rowspan="2" data-sort-col="modelo">MODELO / UNIDAD</th>
                     <th colspan="4" class="group-header">FOLIO</th>
                     <th colspan="2" class="group-header">INGRESO A TALLER</th>
-                    <th rowspan="2">FECHA SALE DE TALLER</th>
+                    <th rowspan="2" data-sort-col="fechaSalida">FECHA SALE DE TALLER</th>
                 </tr>
                 <tr>
-                    <th>No. Orden Reparación</th>
-                    <th>Tipo Servicio</th>
-                    <th>Fecha de creación</th>
-                    <th>Kilometraje [Km]</th>
-                    <th>Fecha</th>
-                    <th>Kilometraje [Km]</th>
+                    <th data-sort-col="noOrden">No. Orden Reparación</th>
+                    <th data-sort-col="tipoServicio">Tipo Servicio</th>
+                    <th data-sort-col="fechaCreacion">Fecha de creación</th>
+                    <th data-sort-col="kmCreacion">Kilometraje [Km]</th>
+                    <th data-sort-col="fechaIngreso">Fecha</th>
+                    <th data-sort-col="kmIngreso">Kilometraje [Km]</th>
+                </tr>
+                <tr class="header-filter-row">
+                    <th>-</th>
+                    <th>-</th>
+                    <th><input type="search" class="column-filter" placeholder="Servicio..." data-col="servicio"></th>
+                    <th><input type="search" class="column-filter" placeholder="Económico..." data-col="economico"></th>
+                    <th><input type="search" class="column-filter" placeholder="Modelo..." data-col="modelo"></th>
+                    <th><input type="search" class="column-filter" placeholder="No. orden..." data-col="noOrden"></th>
+                    <th><input type="search" class="column-filter" placeholder="Servicio..." data-col="tipoServicio"></th>
+                    <th><input type="search" class="column-filter" placeholder="Fecha..." data-col="fechaCreacion"></th>
+                    <th><input type="search" class="column-filter" placeholder="Km..." data-col="kmCreacion"></th>
+                    <th><input type="search" class="column-filter" placeholder="Fecha..." data-col="fechaIngreso"></th>
+                    <th><input type="search" class="column-filter" placeholder="Km..." data-col="kmIngreso"></th>
+                    <th><input type="search" class="column-filter" placeholder="Fecha..." data-col="fechaSalida"></th>
                 </tr>
             </thead>
             <tbody id="tbody-servicios-preventivos"></tbody>
@@ -184,9 +207,8 @@ if (isset($pdoStaging)) {
     </div>
 </div>
 
-<div class="pagination-wrapper" id="rep-pagination-wrapper">
-    <div class="pagination-container" id="rep-pagination-controls"></div>
-</div>
+<?php include __DIR__ . '/../../components/table/pagination.php'; ?>
+<?php include __DIR__ . '/../../components/table/comparison_fab.php'; ?>
 
 <script>
     const repUserModulo = <?= json_encode($user_modulo, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
@@ -195,5 +217,5 @@ if (isset($pdoStaging)) {
     console.error("SQL Error Servicios Preventivos:", <?= json_encode($errorSqlServicios) ?>);
     <?php endif; ?>
 </script>
-<script src="/static/js/components/pagination-fab.js?v=7.0"></script>
-<script src="/static/js/modulos/reportes/servicios_preventivos.js?v=6.0"></script>
+<?php include __DIR__ . '/../../components/table/scripts.php'; ?>
+<script src="/static/js/modulos/reportes/servicios_preventivos.js?v=9.0"></script>

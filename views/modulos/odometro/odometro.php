@@ -1,19 +1,11 @@
 <?php
 // views/modulos/odometro.php
-$rol_usuario = isset($_SESSION['rol']) ? strtolower(trim($_SESSION['rol'])) : 'consulta';
 $user_modulo = isset($_SESSION['modulo_usuario']) ? trim($_SESSION['modulo_usuario']) : ''; 
 $modulo_asignado = rtpNormalizeModuleId($user_modulo);
 $puede_seleccionar_modulo = rtpCanSelectAnyModule();
-
-$modulo_valido = $modulo_asignado !== null;
-$es_admin = (in_array($rol_usuario, ['admin', 'administrador'], true)
-    && ($puede_seleccionar_modulo || $modulo_valido));
+$rtpTableEnablePin = true;
 ?>
-<link rel="stylesheet" href="/static/css/components/table/master-table-layout.css?v=5.0">
-<link rel="stylesheet" href="/static/css/components/table/module-empty-state.css?v=4.0">
-<link rel="stylesheet" href="/static/css/components/table/data-table.css?v=2.0">
-<link rel="stylesheet" href="/static/css/components/table/pagination-fab.css?v=5.0">
-<link rel="stylesheet" href="/static/css/components/table/comparison-fab.css?v=3.0">
+<?php include __DIR__ . '/../../components/table/styles.php'; ?>
 
 
 <!-- PANEL STICKY -->
@@ -40,24 +32,13 @@ $es_admin = (in_array($rol_usuario, ['admin', 'administrador'], true)
         </div>
 
         <div class="inline-search">
-            <input type="text" id="search-input" placeholder="🔍 Búsqueda general (económico, modelo...)" onkeyup="filterTable()">
+            <input type="text" id="search-input" placeholder="🔍 Búsqueda general (económico, modelo...)">
         </div>
 
         <div class="inline-controls">
             <button class="btn-export reportes" onclick="abrirReportes()">📈 Reportes</button>
             <button class="btn-export excel" onclick="exportToExcel()">📊 Excel</button>
             <button class="btn-export pdf" onclick="exportToPDF()">📄 Imprimir</button>
-
-            <div id="admin-tools" style="display: none; gap: 10px;">
-                <button class="btn-primary" id="btn-add-row" onclick="addNewRow()">+ Nueva Fila</button>
-                <button class="btn-primary btn-save" id="btn-save-data" onclick="saveData()">💾 Guardar</button>
-            </div>
-            
-            <?php if ($es_admin): ?>
-                <button id="btn-toggle-edit" class="btn-toggle-mode readonly" onclick="toggleEditMode()">👁️ Modo Consulta</button>
-            <?php else: ?>
-                <span class="view-mode-badge readonly">👁️ Modo Consulta</span>
-            <?php endif; ?>
         </div>
     </div>
 </div>
@@ -69,12 +50,6 @@ $es_admin = (in_array($rol_usuario, ['admin', 'administrador'], true)
         <h3>Seleccione un Módulo</h3>
         <p>Por favor, seleccione un Módulo en la barra superior para consultar el parque vehicular.</p>
     </div>
-    <div id="odometro-no-records" class="module-empty-card no-records-card" hidden>
-        <div class="empty-icon">📭</div>
-        <h3>No hay registros</h3>
-        <p>No se encontraron unidades con los filtros seleccionados.</p>
-    </div>
-
     <div class="table-wrapper master-table-wrapper" id="table-wrapper-container" style="display: none;">
         <!-- views/modulos/odometro.php -->
 <table class="users-table excel-table" id="odometro-table">
@@ -91,44 +66,41 @@ $es_admin = (in_array($rol_usuario, ['admin', 'administrador'], true)
         <col style="width: 13%;">  <!-- Estado Mantenimiento -->
         <col style="width: 7%;">   <!-- Generar Documentos -->
         <col style="width: 4%;">   <!-- Detalles -->
-        <col id="col-acciones" style="display: none; width: 5%;"> <!-- Acciones admin -->
     </colgroup>
     <thead>
         <!-- FILA 1: CABECERAS AGRUPADAS -->
         <tr>
             <th rowspan="2" title="Anclar esta unidad en la parte superior">📌</th>
             <th rowspan="2">#</th>
-            <th rowspan="2">Servicio</th>
-            <th rowspan="2" onclick="sortTable('economico')">Económico ⇅</th>
-            <th rowspan="2" onclick="sortTable('modelo')">Modelo / Unidad ⇅</th>
+            <th rowspan="2" data-sort-col="servicio">Servicio</th>
+            <th rowspan="2" data-sort-col="economico">Económico</th>
+            <th rowspan="2" data-sort-col="modelo">Modelo / Unidad</th>
             <th colspan="2" class="group-header">ÚLTIMO MANTENIMIENTO</th>
-            <th rowspan="2" onclick="sortTable('kmActual')">Odómetro (Km) ⇅</th>
-            <th rowspan="2" onclick="sortTable('kmAcum')">Km Acum. ⇅</th>
-            <th rowspan="2" onclick="sortTable('siguienteServicio')">Estado Mantenimiento ⇅</th>
+            <th rowspan="2" data-sort-col="kmActual">Odómetro (Km)</th>
+            <th rowspan="2" data-sort-col="kmAcum">Km Acum.</th>
+            <th rowspan="2" data-sort-col="siguienteServicio">Estado Mantenimiento</th>
             <th rowspan="2" class="documents-header" title="Generar documentos">Generar<br>Documentos</th>
             <th rowspan="2">Detalles</th>
-            <th rowspan="2" id="th-acciones" style="display: none; text-align: center;">Eliminar</th>
         </tr>
         <!-- FILA 2: SUB-COLUMNAS -->
         <tr>
-            <th onclick="sortTable('fechaMant')">Fecha ⇅</th>
-            <th onclick="sortTable('kmMant')">Kilometraje [Km] ⇅</th>
+            <th data-sort-col="fechaMant">Fecha</th>
+            <th data-sort-col="kmMant">Kilometraje [Km]</th>
         </tr>
         <!-- FILA 3: FILTROS POR COLUMNA -->
         <tr class="header-filter-row">
             <th>-</th>
             <th>-</th>
             <th>-</th>
-            <th><input type="text" class="column-filter" placeholder="Filtrar..." onkeyup="filterTable()" data-col="economico"></th>
-            <th><input type="text" class="column-filter" placeholder="Modelo..." onkeyup="filterTable()" data-col="modelo"></th>
-            <th><input type="text" class="column-filter" placeholder="F. mant..." onkeyup="filterTable()" data-col="fechaMant"></th>
-            <th><input type="text" class="column-filter" placeholder="Km mant..." onkeyup="filterTable()" data-col="kmMant"></th>
-            <th><input type="text" class="column-filter" placeholder="Km odo..." onkeyup="filterTable()" data-col="kmActual"></th>
-            <th><input type="text" class="column-filter" placeholder="Acum..." onkeyup="filterTable()" data-col="kmAcum"></th>
-            <th><input type="text" class="column-filter" placeholder="Estado mant..." onkeyup="filterTable()" data-col="siguienteServicio"></th>
+            <th><input type="text" class="column-filter" placeholder="Filtrar..." data-col="economico"></th>
+            <th><input type="text" class="column-filter" placeholder="Modelo..." data-col="modelo"></th>
+            <th><input type="text" class="column-filter" placeholder="F. mant..." data-col="fechaMant"></th>
+            <th><input type="text" class="column-filter" placeholder="Km mant..." data-col="kmMant"></th>
+            <th><input type="text" class="column-filter" placeholder="Km odo..." data-col="kmActual"></th>
+            <th><input type="text" class="column-filter" placeholder="Acum..." data-col="kmAcum"></th>
+            <th><input type="text" class="column-filter" placeholder="Estado mant..." data-col="siguienteServicio"></th>
             <th>-</th>
             <th>-</th>
-            <th id="th-filter-acciones" style="display: none;">-</th>
         </tr>
     </thead>
     <tbody id="odometro-body"></tbody>
@@ -137,28 +109,8 @@ $es_admin = (in_array($rol_usuario, ['admin', 'administrador'], true)
 
 </div>
 
-<!-- PAGINACIÓN ESTILIZADA -->
-<div class="pagination-wrapper" id="pagination-wrapper-container" style="display: none;">
-    <div id="pagination-controls" class="pagination-container"></div>
-</div>
+<?php include __DIR__ . '/../../components/table/pagination.php'; ?>
+<?php include __DIR__ . '/../../components/table/comparison_fab.php'; ?>
 
-<!-- FLOATING ACTION BUTTON (FAB) -->
-<div id="comparison-fab-bar" class="rtp-fab-container" style="display: none;">
-    <button class="rtp-fab-btn undo" onclick="undoSelection()" title="Deshacer última selección (Ctrl+Z)">
-        ↩️ <span class="fab-label">Deshacer</span>
-    </button>
-    <button class="rtp-fab-btn collapse" onclick="collapseAllSelections()" title="Colapsar todas las filas expandidas">
-        📂 <span class="fab-label">Colapsar Todo</span>
-    </button>
-    <button class="rtp-fab-btn clear" onclick="clearAllSelections()" title="Limpiar selecciones activas">
-        🗑️ <span class="fab-label">Limpiar Selección</span>
-    </button>
-</div>
-
-<script>
-    const userRole = <?= json_encode($rol_usuario, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
-    const userAssignedModule = <?= json_encode($user_modulo, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
-</script>
-<script src="/static/js/components/comparison-fab.js?v=3.0"></script>
-<script src="/static/js/modulos/odometro.js?v=50.0"></script>
-<script src="/static/js/components/pagination-fab.js?v=7.0"></script>
+<?php include __DIR__ . '/../../components/table/scripts.php'; ?>
+<script src="/static/js/modulos/odometro.js?v=54.0"></script>

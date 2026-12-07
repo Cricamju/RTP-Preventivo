@@ -1,40 +1,46 @@
 <?php
 // views/modulos/odometro/generar_orden_reparacion.php
+require_once __DIR__ . '/../../../helpers/semaforo_helper.php';
+
 $economico = $_GET['economico'] ?? 'N/A';
 $modulo = $_GET['modulo'] ?? '03';
-$servicio_sugerido = $_GET['servicio'] ?? 'A'; 
-$modelo_unidad = $_GET['modelo'] ?? 'Volvo Caio Access 2020'; 
-$color_semaforo = $_GET['color'] ?? 'verde'; 
+$modelo_unidad = $_GET['modelo'] ?? '';
 
 // Recoger los datos reales que vienen desde el odómetro
-$fecha_odo = $_GET['fecha_odo'] ?? date('Y-m-d');
-$km_odo = $_GET['km_odo'] ?? '0.0';
+$fecha_odo = $_GET['fecha_odo'] ?? 'N/A';
+$km_odo = $_GET['km_odo'] ?? null;
 $fecha_mant = $_GET['fecha_mant'] ?? 'N/A';
-$km_mant = $_GET['km_mant'] ?? '0.0';
-$km_acum = $_GET['km_acum'] ?? '0.0';
+$km_mant = $_GET['km_mant'] ?? null;
+$km_acum = $_GET['km_acum'] ?? null;
 $dias = $_GET['dias'] ?? '0';
 
-// Mapeo exacto de los nombres de tus archivos en assets/pdfs_gsp/
-function obtenerPdfManual($modelo) {
-    $m = strtolower($modelo);
-    if (strpos($m, 'biarticulado') !== false) return 'biarticulado.pdf';
-    if (strpos($m, 'articulado') !== false) return 'articulado.pdf';
-    if (strpos($m, 'yutong') !== false) return 'yutong_2.pdf';
-    if (strpos($m, 'dina') !== false) return 'Dina.pdf';
-    if (strpos($m, 'masa') !== false) return 'MASA.pdf';
-    if (strpos($m, 'cosmopolitan') !== false) return 'Cosmopolitan.pdf';
-    if (strpos($m, 'procity') !== false) return 'procity2016.pdf';
-    if (strpos($m, 'mercedes') !== false || strpos($m, 'mb_torino') !== false) return 'MB_TORINO.pdf';
-    if (strpos($m, 'torino') !== false) return 'torino_volvo.pdf';
-    return 'Acces2020.pdf';
-}
+$km_odo_num = normalizarKilometrajePHP($km_odo);
+$km_mant_num = normalizarKilometrajePHP($km_mant);
+$km_acum_num = $km_odo_num !== null && $km_mant_num !== null && $km_odo_num >= $km_mant_num
+    ? round($km_odo_num - $km_mant_num, 2)
+    : null;
+$km_acum = $km_acum_num;
+$datosMantenimientoDisponibles = $km_acum_num !== null;
+$perfilMantenimiento = obtenerPerfilMantenimientoPHP($modelo_unidad);
+$estadoMantenimiento = calcularSemaforoMantenimientoPHP(
+    $km_acum_num,
+    $modelo_unidad,
+    $datosMantenimientoDisponibles
+);
+$servicio_sugerido = $estadoMantenimiento['disponible']
+    ? $estadoMantenimiento['servicioTexto']
+    : 'No disponible';
+$color_semaforo = $estadoMantenimiento['color'];
+$pdfManual = $perfilMantenimiento['manual'] ?? null;
+$km_odo_display = $km_odo_num !== null ? number_format($km_odo_num, 1, '.', ',') : 'N/A';
 
-$pdfManual = obtenerPdfManual($modelo_unidad);
+$colorHex = '#9ca3af';
+$bgHex = 'rgba(156, 163, 175, 0.14)';
 
-$colorHex = '#10b981'; 
-$bgHex = 'rgba(16, 185, 129, 0.12)';
-
-if ($color_semaforo === 'amarillo') {
+if ($color_semaforo === 'verde') {
+    $colorHex = '#10b981';
+    $bgHex = 'rgba(16, 185, 129, 0.12)';
+} elseif ($color_semaforo === 'amarillo') {
     $colorHex = '#f59e0b';
     $bgHex = 'rgba(245, 158, 11, 0.12)';
 } elseif ($color_semaforo === 'rojo') {
@@ -121,9 +127,13 @@ if ($color_semaforo === 'amarillo') {
                 <span class="badge-modulo" style="background: rgba(0,147,69,0.15); color: var(--rtp-green); padding: 3px 10px; border-radius: 6px; font-weight: 700; font-size: 0.8rem;">MÓDULO: <?php echo htmlspecialchars($modulo); ?></span>
             </div>
             <div>
+                <?php if ($pdfManual !== null): ?>
                 <a href="/assets/pdfs_gsp/<?php echo $pdfManual; ?>" target="_blank" class="btn-primary" style="background: #dc2626; color: white; padding: 8px 14px; border-radius: 8px; text-decoration: none; font-size: 0.85rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;">
                     🖨️ Imprimir G.S.P.
                 </a>
+                <?php else: ?>
+                <span style="color: #9ca3af;">GSP no disponible</span>
+                <?php endif; ?>
             </div>
         </div>
 
@@ -146,8 +156,8 @@ if ($color_semaforo === 'amarillo') {
                         <tr>
                             <td data-label="Económico" style="padding: 8px; text-align: center;"><strong><?php echo htmlspecialchars($economico); ?></strong></td>
                             <td data-label="Modelo / unidad" style="padding: 8px; text-align: center;"><?php echo htmlspecialchars($modelo_unidad); ?></td>
-                            <td data-label="Fecha odómetro" style="padding: 8px; text-align: center;"><?php echo htmlspecialchars($fecha_odo); ?></td>
-                            <td data-label="Kilometraje [Km]" style="padding: 8px; text-align: center;"><?php echo htmlspecialchars($km_odo); ?></td>
+                            <td data-label="Fecha odómetro" style="padding: 8px; text-align: center;"><?php echo htmlspecialchars($fecha_odo ?: 'N/A'); ?></td>
+                            <td data-label="Kilometraje [Km]" style="padding: 8px; text-align: center;"><?php echo htmlspecialchars($km_odo_display); ?></td>
                             <td data-label="Servicio sugerido" style="padding: 8px; text-align: center;">
                                 <span style="background: <?php echo $bgHex; ?>; color: <?php echo $colorHex; ?>; border: 1.5px solid <?php echo $colorHex; ?>; padding: 4px 10px; border-radius: 6px; font-weight: bold;">
                                     <?php echo htmlspecialchars($servicio_sugerido); ?>
@@ -169,30 +179,36 @@ if ($color_semaforo === 'amarillo') {
                 <!-- Datos esenciales -->
                 <input type="hidden" name="economico" value="<?php echo htmlspecialchars($economico); ?>">
                 <input type="hidden" name="modulo" value="<?php echo htmlspecialchars($modulo); ?>">
-                <input type="hidden" name="tipo_servicio" value="<?php echo htmlspecialchars($servicio_sugerido); ?>">
+                <input type="hidden" name="tipo_servicio" value="<?php echo htmlspecialchars($estadoMantenimiento['disponible'] ? $servicio_sugerido : ''); ?>">
                 <input type="hidden" name="modelo" value="<?php echo htmlspecialchars($modelo_unidad); ?>">
                 <input type="hidden" name="color" value="<?php echo htmlspecialchars($color_semaforo); ?>">
                 
                 <!-- Campos dinámicos -->
-                <input type="hidden" name="fecha_odo" value="<?php echo htmlspecialchars($fecha_odo); ?>">
-                <input type="hidden" name="km_odo" value="<?php echo htmlspecialchars($km_odo); ?>">
+                <input type="hidden" name="fecha_odo" value="<?php echo htmlspecialchars((string) $fecha_odo); ?>">
+                <input type="hidden" name="km_odo" value="<?php echo htmlspecialchars((string) ($km_odo ?? '')); ?>">
                 <input type="hidden" name="fecha_mant" value="<?php echo htmlspecialchars($fecha_mant); ?>">
-                <input type="hidden" name="km_mant" value="<?php echo htmlspecialchars($km_mant); ?>">
-                <input type="hidden" name="km_acum" value="<?php echo htmlspecialchars($km_acum); ?>">
+                <input type="hidden" name="km_mant" value="<?php echo htmlspecialchars((string) ($km_mant ?? '')); ?>">
+                <input type="hidden" name="km_acum" value="<?php echo htmlspecialchars((string) ($km_acum ?? '')); ?>">
                 <input type="hidden" name="dias" value="<?php echo htmlspecialchars($dias); ?>">
                 
                 <div class="form-group" style="margin-bottom: 20px;">
-                    <label style="display: block; font-weight: 600; margin-bottom: 6px; font-size: 0.85rem; text-align: center;">TIPO DE SERVICIO (INAMOVIBLE SEGÚN G.S.P.):</label>
+                    <label style="display: block; font-weight: 600; margin-bottom: 6px; font-size: 0.85rem; text-align: center;">TIPO DE SERVICIO:</label>
                     <div style="max-width: 500px; margin: 0 auto; padding: 15px; background: <?php echo $bgHex; ?>; border: 1.5px solid <?php echo $colorHex; ?>; border-radius: 10px; text-align: center;">
                         <div style="font-size: 1.2rem; font-weight: bold; color: <?php echo $colorHex; ?>;">
                             <?php echo htmlspecialchars($servicio_sugerido); ?>
                         </div>
-                        <div style="font-size: 0.9rem; font-weight: 600; color: var(--text-light); margin-top: 4px;">
-                            (Preventivo Normativo Oficial)
-                        </div>
-                        <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 6px;">
-                            Operaciones estipuladas en el manual asignado (<?php echo $pdfManual; ?>).
-                        </div>
+                        <?php if ($estadoMantenimiento['disponible']): ?>
+                            <div style="font-size: 0.9rem; font-weight: 600; color: var(--text-light); margin-top: 4px;">
+                                (Preventivo Normativo Oficial)
+                            </div>
+                            <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 6px;">
+                                Operaciones estipuladas en el manual asignado (<?php echo htmlspecialchars($pdfManual); ?>).
+                            </div>
+                        <?php else: ?>
+                            <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 6px;">
+                                Falta identificar un modelo con GSP o contar con odómetro y último mantenimiento registrados.
+                            </div>
+                        <?php endif; ?>
                     </div>
                 </div>
 

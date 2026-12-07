@@ -218,11 +218,14 @@ switch ($requestUri) {
                 exit('No tienes permiso para guardar órdenes en ese módulo.');
             }
             $modulo = $moduloSolicitado;
-            $modelo = $_POST['modelo'] ?? 'Volvo Caio Access 2020';
-            $km_acum = $_POST['km_acum'] ?? '0.0';
+            $modelo = $_POST['modelo'] ?? '';
+            $kmOdo = normalizarKilometrajePHP($_POST['km_odo'] ?? null);
+            $kmMant = normalizarKilometrajePHP($_POST['km_mant'] ?? null);
+            $datosMantenimientoDisponibles = $kmOdo !== null && $kmMant !== null && $kmOdo >= $kmMant;
+            $km_acum = $datosMantenimientoDisponibles ? round($kmOdo - $kmMant, 2) : null;
             
             $_SESSION['filtro_modulo_ordenes'] = $modulo;
-            $semaforoInfo = calcularSemaforoMantenimientoPHP($km_acum, $modelo);
+            $semaforoInfo = calcularSemaforoMantenimientoPHP($km_acum, $modelo, $datosMantenimientoDisponibles);
 
             $nuevaOrden = [
                 'economico' => $economico,
