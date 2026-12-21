@@ -41,8 +41,8 @@ class OdometroController {
                             p.pv_cve_marca_chasis_carroceria
                         FROM public.pv p
                         WHERE p.pv_modulo = :modulo
-                          AND p.pv_estatus = 1
-                          AND p.pv_cve_tipo_unidad >= 2100
+                        AND p.pv_estatus = 1
+                        AND p.pv_cve_tipo_unidad >= 2100
                     ),
                     lecturas_unificadas AS (
                         -- Lecturas diarias RTP Ordinario
@@ -157,18 +157,24 @@ class OdometroController {
                 ':modulo'   => $modNum,
                 ':metrobus' => self::TIPO_SERVICIO_METROBUS
             ]);
-            
+
             $autobuses = $stmt->fetchAll(PDO::FETCH_ASSOC);
             foreach ($autobuses as &$autobus) {
                 $datosDisponibles = is_numeric($autobus['kmActual'])
                     && is_numeric($autobus['kmMant'])
                     && (float) $autobus['kmActual'] >= (float) $autobus['kmMant'];
                 $autobus['mantenimientoDisponible'] = $datosDisponibles;
-                $autobus['perfilMantenimiento'] = obtenerPerfilMantenimientoPHP($autobus['modelo']);
+                $autobus['perfilMantenimiento'] = obtenerPerfilMantenimientoPHP(
+                    $autobus['modelo'],
+                    $this->pdo,
+                    $autobus['id']
+                );
                 $autobus['estadoMant'] = calcularSemaforoMantenimientoPHP(
                     $autobus['kmAcum'],
                     $autobus['modelo'],
-                    $datosDisponibles
+                    $datosDisponibles,
+                    $this->pdo,
+                    $autobus['id']
                 );
             }
             unset($autobus);
@@ -176,7 +182,7 @@ class OdometroController {
             echo json_encode([
                 "status" => "success",
                 "total" => count($autobuses),
-                "catalogoMantenimiento" => obtenerCatalogoMantenimientoPHP(),
+                "catalogoMantenimiento" => obtenerCatalogoMantenimientoPHP($this->pdo),
                 "data" => $autobuses
             ]);
             exit;
