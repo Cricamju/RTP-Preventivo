@@ -36,36 +36,36 @@ $rtpTableEnablePin = true;
         </div>
 
         <div class="inline-controls">
-            <button class="btn-export reportes" onclick="abrirReportes()">📈 Reportes</button>
             <button class="btn-export excel" onclick="exportToExcel()">📊 Excel</button>
             <button class="btn-export pdf" onclick="exportToPDF()">📄 Imprimir</button>
+            <button class="btn-export reportes" onclick="abrirReportes()">📈 Reportes</button>
         </div>
     </div>
 </div>
 
 <!-- TARJETA Y TABLA -->
 <div class="management-card odometro-card master-card">
-    <div id="odometro-empty-state" class="module-empty-card" hidden>
+    <div id="odometro-empty-state" class="module-empty-card" <?php echo $modulo_asignado !== null ? 'hidden' : ''; ?>>
         <div class="empty-icon">📌</div>
-        <h3>Seleccione un Módulo</h3>
+        <h3>Seleccione un módulo</h3>
         <p>Por favor, seleccione un Módulo en la barra superior para consultar el parque vehicular.</p>
     </div>
     <div class="table-wrapper master-table-wrapper" id="table-wrapper-container" style="display: none;">
         <!-- views/modulos/odometro.php -->
-<table class="users-table excel-table" id="odometro-table">
+<table class="users-table excel-table rtp-standard-table-columns" id="odometro-table">
     <colgroup>
-        <col style="width: 3%;">   <!-- Anclar -->
-        <col style="width: 3%;">   <!-- # -->
-        <col style="width: 5%;">   <!-- Logo RTP / MB -->
-        <col style="width: 8%;">   <!-- Económico -->
-        <col style="width: 17%;">  <!-- Modelo / Unidad -->
-        <col style="width: 8%;">   <!-- Últ. Mant. Fecha -->
-        <col style="width: 8%;">   <!-- Últ. Mant. Km -->
-        <col style="width: 8%;">   <!-- Odómetro (Km) -->
-        <col style="width: 8%;">   <!-- Km Acumulado -->
-        <col style="width: 13%;">  <!-- Estado Mantenimiento -->
-        <col style="width: 7%;">   <!-- Generar Documentos -->
-        <col style="width: 4%;">   <!-- Detalles -->
+        <col style="width: 3%;"> <!-- Anclar -->
+        <col style="width: 3%;"> <!-- # -->
+        <col style="width: 6%;"> <!-- Logo RTP / MB -->
+        <col style="width: 8%;"> <!-- Económico -->
+        <col style="width: 19%;"> <!-- Modelo / Unidad -->
+        <col style="width: 8%;"> <!-- Últ. Mant. Fecha -->
+        <col style="width: 9%;"> <!-- Últ. Mant. Km -->
+        <col style="width: 9%;"> <!-- Odómetro (Km) -->
+        <col style="width: 8%;"> <!-- Km Acumulado -->
+        <col style="width: 12%;"> <!-- Estado Mantenimiento -->
+        <col style="width: 10%;"> <!-- Generar Documentos -->
+        <col style="width: 5%;"> <!-- Detalles -->
     </colgroup>
     <thead>
         <!-- FILA 1: CABECERAS AGRUPADAS -->
@@ -106,11 +106,9 @@ $rtpTableEnablePin = true;
     <tbody id="odometro-body"></tbody>
 </table>
     </div>
-
+    <?php include __DIR__ . '/../../components/table/pagination.php'; ?>
 </div>
-
-<?php include __DIR__ . '/../../components/table/pagination.php'; ?>
 <?php include __DIR__ . '/../../components/table/comparison_fab.php'; ?>
 
 <?php include __DIR__ . '/../../components/table/scripts.php'; ?>
-<script src="/static/js/modulos/odometro.js?v=54.0"></script>
+<script src="/static/js/modulos/odometro.js?v=61.0"></script>

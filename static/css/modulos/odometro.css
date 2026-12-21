@@ -98,6 +98,42 @@ body.light-theme .btn-toggle-mode.editable {
     min-width: 82px;
 }
 
+#odometro-table {
+    width: 100% !important;
+    min-width: 100% !important;
+    table-layout: fixed !important;
+}
+
+#odometro-table colgroup col:nth-child(1) { width: 3% !important; }
+#odometro-table colgroup col:nth-child(2) { width: 3% !important; }
+#odometro-table colgroup col:nth-child(3) { width: 6% !important; }
+#odometro-table colgroup col:nth-child(4) { width: 8% !important; }
+#odometro-table colgroup col:nth-child(5) { width: 19% !important; }
+#odometro-table colgroup col:nth-child(6) { width: 8% !important; }
+#odometro-table colgroup col:nth-child(7) { width: 9% !important; }
+#odometro-table colgroup col:nth-child(8) { width: 9% !important; }
+#odometro-table colgroup col:nth-child(9) { width: 8% !important; }
+#odometro-table colgroup col:nth-child(10) { width: 12% !important; }
+#odometro-table colgroup col:nth-child(11) { width: 10% !important; }
+#odometro-table colgroup col:nth-child(12) { width: 5% !important; }
+
+#odometro-table > thead > tr:first-child > th:nth-child(-n+3),
+#odometro-table > tbody > tr:not(.row-subtable-extra):not(.table-empty-state-row):not(.table-end-filler) > td:nth-child(-n+3) {
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+}
+
+#odometro-table .odometro-model-cell {
+    padding: 4px 8px;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+    text-align: left;
+    white-space: normal;
+}
+
+#odometro-table thead th[data-sort-col="modelo"] { white-space: normal; }
+
 .odometro-centered-cell .excel-input {
     text-align: center;
     text-align-last: center;
@@ -255,5 +291,93 @@ body.light-theme .btn-show-more {
     body {
         padding: 85px 0 0 !important;
         box-sizing: border-box !important;
+    }
+}
+
+@media (max-width: 768px) {
+    .odometro-sticky-header.module-sticky-header .header-content-inline {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        align-items: stretch;
+        gap: 10px;
+    }
+
+    .odometro-sticky-header.module-sticky-header .inline-title {
+        grid-column: 1 / -1;
+    }
+
+    .odometro-sticky-header.module-sticky-header .inline-title h2 {
+        white-space: normal;
+        line-height: 1.2;
+    }
+
+    .odometro-sticky-header.module-sticky-header .module-selector-box {
+        grid-column: 3;
+        grid-row: 3;
+        width: 100%;
+        min-width: 0;
+        min-height: 60px;
+        flex-direction: column;
+        justify-content: center;
+        gap: 2px;
+        padding: 4px;
+    }
+
+    .odometro-sticky-header.module-sticky-header .module-label {
+        font-size: 0.65rem;
+    }
+
+    .odometro-sticky-header.module-sticky-header .module-select-input {
+        width: 100%;
+        min-width: 0;
+        padding: 5px 2px;
+        font-size: 0.72rem;
+    }
+
+    .odometro-sticky-header .header-content-inline .inline-controls {
+        display: contents;
+    }
+
+    .odometro-sticky-header .inline-controls .btn-export.excel {
+        grid-column: 1;
+        grid-row: 2;
+    }
+
+    .odometro-sticky-header .inline-controls .btn-export.pdf {
+        grid-column: 2;
+        grid-row: 2;
+    }
+
+    .odometro-sticky-header .inline-search {
+        grid-column: 1 / span 2;
+        grid-row: 3;
+        width: 100%;
+        min-width: 0;
+        max-width: none;
+    }
+
+    .odometro-sticky-header #search-input {
+        width: 100%;
+        min-width: 0;
+        min-height: 44px;
+        padding: 8px;
+        box-sizing: border-box;
+    }
+
+    .odometro-sticky-header .inline-controls .btn-export {
+        width: 100%;
+        min-width: 0;
+        min-height: 36px;
+        height: 36px;
+        padding: 4px 3px;
+        font-size: 0.7rem;
+        line-height: 1;
+        white-space: nowrap;
+        box-sizing: border-box;
+    }
+
+    .odometro-sticky-header .inline-controls .btn-export.reportes {
+        grid-column: 3;
+        grid-row: 2;
     }
 }

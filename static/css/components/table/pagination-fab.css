@@ -1,13 +1,15 @@
 /* static/css/components/pagination-fab.css */
 .pagination-wrapper {
-    position: fixed !important;
-    bottom: 60px !important;
-    left: 50% !important;
-    transform: translateX(-50%) translateY(120%);
-    z-index: 2500 !important;
-    transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.35s ease;
-    opacity: 0;
-    pointer-events: none;
+    position: relative !important;
+    inset: auto !important;
+    transform: none !important;
+    z-index: 5 !important;
+    flex: 0 0 auto;
+    width: max-content;
+    max-width: 100%;
+    margin: 8px auto 0;
+    opacity: 1;
+    pointer-events: auto;
     display: flex !important;
     justify-content: center;
     align-items: center;
@@ -18,13 +20,28 @@
 }
 
 @media (max-width: 768px) {
-    .pagination-wrapper {
-        bottom: 100px !important;
+    .pagination-container {
+        gap: 4px;
+        padding: 6px 10px;
+    }
+
+    .page-btn {
+        min-width: 34px;
+        padding: 6px 9px;
+    }
+
+    .table-end-filler td {
+        padding: 10px !important;
+    }
+
+    .table-end-filler-label {
+        padding: 10px 12px;
+        font-size: 0.9rem;
     }
 }
 
 .pagination-wrapper.fab-visible {
-    transform: translateX(-50%) translateY(0) !important;
+    transform: none !important;
     opacity: 1 !important;
     pointer-events: auto !important;
 }

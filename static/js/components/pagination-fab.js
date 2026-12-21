@@ -28,7 +28,7 @@ function renderPaginationFAB(containerId, totalItems, rowsPerPage, currentPage, 
     }
 
     // Generar números de página
-    const maxVisiblePages = 5;
+    const maxVisiblePages = window.innerWidth <= 768 ? 3 : 5;
     let startPage = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2));
     let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
 
@@ -107,8 +107,10 @@ function setTableModuleActive(isActive) {
     }
 
     document.querySelectorAll('.pagination-wrapper').forEach(wrapper => {
-        wrapper.classList.toggle('module-pagination-hidden', !isActive);
-        if (!isActive) wrapper.classList.remove('fab-visible');
+        if (!isActive) {
+            wrapper.classList.add('module-pagination-hidden');
+            wrapper.classList.remove('fab-visible');
+        }
     });
 
     if (isActive) {
@@ -187,7 +189,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 document.body.classList.remove('show-footer');
             }
 
-            if (Math.abs(currentScroll - lastScrollTop) > scrollThreshold) {
+            if (window.innerWidth <= 768) {
+                if (fabBar) fabBar.classList.remove('fab-hidden');
+                if (paginationWrapper?.querySelector('.page-btn')) {
+                    paginationWrapper.classList.add('fab-visible');
+                }
+            } else if (Math.abs(currentScroll - lastScrollTop) > scrollThreshold) {
                 if (currentScroll > lastScrollTop && currentScroll > 50) {
                     // Scroll hacia abajo -> Ocultar paginación y FABs
                     if (fabBar) fabBar.classList.add('fab-hidden');

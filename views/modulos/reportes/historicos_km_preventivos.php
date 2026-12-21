@@ -171,10 +171,10 @@ if (isset($pdoStaging)) {
 }
 ?>
 <?php include __DIR__ . '/../../components/table/styles.php'; ?>
-<link rel="stylesheet" href="/static/css/modulos/reportes/reportes.css?v=2.0">
-<link rel="stylesheet" href="/static/css/modulos/reportes/historicos_km_preventivos.css?v=3.0">
+<link rel="stylesheet" href="/static/css/modulos/reportes/reportes.css?v=8.0">
+<link rel="stylesheet" href="/static/css/modulos/reportes/historicos_km_preventivos.css?v=4.0">
 
-<div class="module-sticky-header" id="sticky-panel">
+<div class="module-sticky-header report-module-header" id="sticky-panel">
     <div class="header-content-inline">
         <div class="inline-title">
             <h2>📈 Históricos KM y Preventivos</h2>
@@ -199,9 +199,10 @@ if (isset($pdoStaging)) {
         <div class="inline-controls">
             <button type="button" class="btn-export excel" onclick="exportarHistKmPrevExcel()">📊 Excel</button>
             <button type="button" class="btn-export pdf" onclick="exportarHistKmPrevPDF()">📄 PDF</button>
+            <button type="button" class="btn-export report-filter-toggle" data-report-filter-toggle aria-expanded="false" aria-controls="report-filters">🔎 Filtros</button>
         </div>
     </div>
-    <div class="report-filter-row">
+    <div class="report-filter-row" id="report-filters" hidden>
         <label class="report-filter-field">
             <span>Fecha</span>
             <input type="date" id="rep-date-filter" value="<?= htmlspecialchars($fechaCorte, ENT_QUOTES, 'UTF-8') ?>">
@@ -224,7 +225,7 @@ if (isset($pdoStaging)) {
         <p>Seleccione un módulo para revisar el acumulado de kilometraje y el historial de servicios preventivos por unidad.</p>
     </div>
     <div class="master-table-wrapper" id="rep-table-wrapper" style="display: none;">
-        <table class="excel-table reporte-table" id="tabla-historicos-km-prev">
+        <table class="excel-table reporte-table rtp-standard-table-columns" id="tabla-historicos-km-prev">
             <thead>
                 <tr>
                     <th rowspan="2" class="pin-column" title="Fijar fila arriba">📌</th>
@@ -265,9 +266,9 @@ if (isset($pdoStaging)) {
             <tbody id="tbody-historicos-km-prev"></tbody>
         </table>
     </div>
+    <?php include __DIR__ . '/../../components/table/pagination.php'; ?>
 </div>
 
-<?php include __DIR__ . '/../../components/table/pagination.php'; ?>
 <?php include __DIR__ . '/../../components/table/comparison_fab.php'; ?>
 
 <script>
@@ -279,4 +280,5 @@ if (isset($pdoStaging)) {
     <?php endif; ?>
 </script>
 <?php include __DIR__ . '/../../components/table/scripts.php'; ?>
+<script src="/static/js/components/report-filter-toggle.js?v=1.0"></script>
 <script src="/static/js/modulos/reportes/historicos_km_preventivos.js?v=9.0"></script>

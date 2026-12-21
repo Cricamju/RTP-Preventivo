@@ -63,6 +63,8 @@
 
 .column-filter {
     width: 100%;
+    min-width: 0;
+    max-width: 100%;
     padding: 4px 6px;
     font-size: 0.72rem;
     background: rgba(0, 0, 0, 0.7);
@@ -92,6 +94,38 @@
     width: 42px;
     min-width: 42px;
     text-align: center;
+}
+
+.rtp-standard-table-columns > thead > tr:first-child > th:nth-child(1),
+.rtp-standard-table-columns > tbody > tr:not(.row-subtable-extra):not(.table-empty-state-row):not(.table-end-filler) > td:nth-child(1) {
+    width: 42px;
+    min-width: 42px;
+    max-width: 42px;
+    box-sizing: border-box;
+    text-align: center;
+}
+
+.rtp-standard-table-columns > thead > tr:first-child > th:nth-child(2),
+.rtp-standard-table-columns > tbody > tr:not(.row-subtable-extra):not(.table-empty-state-row):not(.table-end-filler) > td:nth-child(2) {
+    width: 42px;
+    min-width: 42px;
+    max-width: 42px;
+    box-sizing: border-box;
+    text-align: center;
+}
+
+.rtp-standard-table-columns > thead > tr:first-child > th:nth-child(3),
+.rtp-standard-table-columns > tbody > tr:not(.row-subtable-extra):not(.table-empty-state-row):not(.table-end-filler) > td:nth-child(3),
+.rtp-standard-table-columns .service-logo-cell {
+    width: 88px;
+    min-width: 88px;
+    max-width: 88px;
+    box-sizing: border-box;
+    text-align: center;
+}
+
+.rtp-standard-table-columns > thead th[data-sort-col="servicio"] {
+    white-space: nowrap;
 }
 
 .service-logo-cell img {
@@ -162,6 +196,8 @@ body.light-theme .table-empty-state-content strong {
 
 .excel-input {
     width: 100%;
+    min-width: 0;
+    max-width: 100%;
     height: 100%;
     min-height: 38px;
     background: transparent;
@@ -396,4 +432,184 @@ body.light-theme .column-filter::placeholder {
 body.light-theme .excel-input:read-only {
     background: transparent !important;
     color: #0f172a !important;
+}
+
+@media (max-width: 768px) {
+    .master-table-wrapper {
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: thin;
+    }
+
+    .excel-table {
+        width: auto !important;
+        min-width: 100% !important;
+    }
+
+    .rtp-standard-table-columns colgroup col:nth-child(1) {
+        width: 42px !important;
+    }
+
+    .rtp-standard-table-columns colgroup col:nth-child(2) {
+        width: 42px !important;
+    }
+
+    .rtp-standard-table-columns colgroup col:nth-child(3) {
+        width: 88px !important;
+    }
+
+    .rtp-standard-table-columns colgroup col:nth-child(n+4) {
+        width: auto !important;
+    }
+
+    .excel-table th {
+        min-height: 44px;
+        padding: 8px 6px;
+    }
+
+    .column-filter {
+        min-height: 40px;
+        padding: 8px 6px;
+        font-size: 0.8rem;
+    }
+
+    .excel-table td {
+        height: 44px;
+        min-height: 44px;
+    }
+
+    .comparison-checkbox {
+        width: 20px;
+        height: 20px;
+    }
+
+    .btn-action-doc {
+        min-height: 40px;
+        box-sizing: border-box;
+    }
+
+    .rtp-standard-table-columns > thead > tr:first-child > th:nth-child(1),
+    .rtp-standard-table-columns > thead > tr.header-filter-row > th:nth-child(1),
+    .rtp-standard-table-columns > tbody > tr:not(.row-subtable-extra):not(.table-empty-state-row):not(.table-end-filler) > td:nth-child(1) {
+        position: sticky;
+        left: 0;
+    }
+
+    .rtp-standard-table-columns > thead > tr:first-child > th:nth-child(4),
+    .rtp-standard-table-columns > thead > tr.header-filter-row > th:nth-child(4),
+    .rtp-standard-table-columns > tbody > tr:not(.row-subtable-extra):not(.table-empty-state-row):not(.table-end-filler) > td:nth-child(4) {
+        position: sticky;
+        left: 42px;
+    }
+
+    .rtp-standard-table-columns > thead > tr:first-child > th:nth-child(1),
+    .rtp-standard-table-columns > thead > tr:first-child > th:nth-child(4) {
+        z-index: 64;
+        background-color: #121512 !important;
+    }
+
+    .rtp-standard-table-columns > thead > tr.header-filter-row > th:nth-child(1),
+    .rtp-standard-table-columns > thead > tr.header-filter-row > th:nth-child(4) {
+        z-index: 64;
+        background-color: #0e110e !important;
+    }
+
+    .rtp-standard-table-columns > tbody > tr:not(.row-subtable-extra):not(.table-empty-state-row):not(.table-end-filler) > td:nth-child(1),
+    .rtp-standard-table-columns > tbody > tr:not(.row-subtable-extra):not(.table-empty-state-row):not(.table-end-filler) > td:nth-child(4) {
+        z-index: 30;
+    }
+
+    .rtp-standard-table-columns > tbody > tr:nth-child(even):not(.row-pinned-top):not(.row-subtable-extra):not(.table-empty-state-row):not(.table-end-filler) > td:nth-child(1),
+    .rtp-standard-table-columns > tbody > tr:nth-child(even):not(.row-pinned-top):not(.row-subtable-extra):not(.table-empty-state-row):not(.table-end-filler) > td:nth-child(4) {
+        background-color: #1d211e;
+    }
+
+    .rtp-standard-table-columns > tbody > tr:nth-child(odd):not(.row-pinned-top):not(.row-subtable-extra):not(.table-empty-state-row):not(.table-end-filler) > td:nth-child(1),
+    .rtp-standard-table-columns > tbody > tr:nth-child(odd):not(.row-pinned-top):not(.row-subtable-extra):not(.table-empty-state-row):not(.table-end-filler) > td:nth-child(4) {
+        background-color: #171a18;
+    }
+
+    .rtp-standard-table-columns > tbody > tr.row-pinned-top > td:nth-child(1),
+    .rtp-standard-table-columns > tbody > tr.row-pinned-top > td:nth-child(4) {
+        background: #153b2a !important;
+    }
+
+    body.light-theme .rtp-standard-table-columns > tbody > tr:nth-child(even):not(.row-pinned-top):not(.row-subtable-extra):not(.table-empty-state-row):not(.table-end-filler) > td:nth-child(1),
+    body.light-theme .rtp-standard-table-columns > tbody > tr:nth-child(even):not(.row-pinned-top):not(.row-subtable-extra):not(.table-empty-state-row):not(.table-end-filler) > td:nth-child(4) {
+        background-color: #f1f5f9 !important;
+    }
+
+    body.light-theme .rtp-standard-table-columns > tbody > tr:nth-child(odd):not(.row-pinned-top):not(.row-subtable-extra):not(.table-empty-state-row):not(.table-end-filler) > td:nth-child(1),
+    body.light-theme .rtp-standard-table-columns > tbody > tr:nth-child(odd):not(.row-pinned-top):not(.row-subtable-extra):not(.table-empty-state-row):not(.table-end-filler) > td:nth-child(4) {
+        background-color: #ffffff !important;
+    }
+
+    body.light-theme .rtp-standard-table-columns > tbody > tr.row-pinned-top > td:nth-child(1),
+    body.light-theme .rtp-standard-table-columns > tbody > tr.row-pinned-top > td:nth-child(4) {
+        background: #d1fae5 !important;
+    }
+
+    body.light-theme .rtp-standard-table-columns > thead > tr:first-child > th:nth-child(1),
+    body.light-theme .rtp-standard-table-columns > thead > tr:first-child > th:nth-child(4) {
+        background-color: #e2e8f0 !important;
+    }
+
+    body.light-theme .rtp-standard-table-columns > thead > tr.header-filter-row > th:nth-child(1),
+    body.light-theme .rtp-standard-table-columns > thead > tr.header-filter-row > th:nth-child(4) {
+        background-color: #cbd5e1 !important;
+    }
+
+    #tabla-ordenes > thead > tr:first-child > th:nth-child(4),
+    #tabla-ordenes > tbody > tr:not(.table-end-filler) > td:nth-child(4) {
+        position: sticky;
+        left: 0;
+    }
+
+    #tabla-ordenes > thead > tr:first-child > th:nth-child(4) {
+        z-index: 64;
+        background: #121512 !important;
+    }
+
+    #tabla-ordenes > tbody > tr:not(.table-end-filler) > td:nth-child(4) {
+        z-index: 30;
+    }
+
+    #tabla-ordenes > tbody > tr:nth-child(even):not(.row-pinned-top):not(.table-end-filler) > td:nth-child(4) {
+        background: #1d211e;
+    }
+
+    #tabla-ordenes > tbody > tr:nth-child(odd):not(.row-pinned-top):not(.table-end-filler) > td:nth-child(4) {
+        background: #171a18;
+    }
+
+    #tabla-ordenes > tbody > tr.row-pinned-top > td:nth-child(4) {
+        background: #153b2a !important;
+    }
+
+    body.light-theme #tabla-ordenes > thead > tr:first-child > th:nth-child(4) {
+        background: #e2e8f0 !important;
+    }
+
+    body.light-theme #tabla-ordenes > tbody > tr:nth-child(even):not(.row-pinned-top):not(.table-end-filler) > td:nth-child(4) {
+        background: #f1f5f9 !important;
+    }
+
+    body.light-theme #tabla-ordenes > tbody > tr:nth-child(odd):not(.row-pinned-top):not(.table-end-filler) > td:nth-child(4) {
+        background: #ffffff !important;
+    }
+
+    body.light-theme #tabla-ordenes > tbody > tr.row-pinned-top > td:nth-child(4) {
+        background: #d1fae5 !important;
+    }
+
+    .rtp-standard-table-columns .row-subtable-extra > td > div {
+        flex-wrap: wrap !important;
+        justify-content: flex-start !important;
+        gap: 12px !important;
+    }
+
+    .rtp-standard-table-columns .row-subtable-extra > td > div > div {
+        flex: 1 1 130px;
+        min-width: 0;
+    }
 }

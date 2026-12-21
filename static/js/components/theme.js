@@ -26,7 +26,7 @@
     // 1. CARGAR MEMORIA DEL NAVEGADOR
     // =========================================
     
-    let currentTextSize = parseInt(localStorage.getItem('rtp-text-size')) || 100;
+    let currentTextSize = parseInt(localStorage.getItem('rtp-text-size')) || 90;
     document.documentElement.style.fontSize = `${currentTextSize}%`;
 
     const savedFont = localStorage.getItem('rtp-font') || 'default';
@@ -62,19 +62,23 @@
             const hour = new Date().getHours();
             if (hour >= 7 && hour < 19) {
                 body.classList.add('light-theme');
+                document.documentElement.dataset.initialTheme = 'light';
             } else {
                 body.classList.remove('light-theme');
+                delete document.documentElement.dataset.initialTheme;
             }
         } else {
             // Encender el botón manual correspondiente
             if (manualTheme === 'light') {
                 body.classList.add('light-theme');
+                document.documentElement.dataset.initialTheme = 'light';
                 if (btnThemeLight) {
                     btnThemeLight.style.background = 'var(--rtp-green)';
                     btnThemeLight.style.color = 'white';
                 }
             } else {
                 body.classList.remove('light-theme');
+                delete document.documentElement.dataset.initialTheme;
                 if (btnThemeDark) {
                     btnThemeDark.style.background = 'var(--rtp-green)';
                     btnThemeDark.style.color = 'white';
@@ -272,7 +276,7 @@
 
     if (btnTextAuto) {
         btnTextAuto.addEventListener('click', () => {
-            currentTextSize = 100;
+            currentTextSize = 90;
             document.documentElement.style.fontSize = `${currentTextSize}%`;
             localStorage.setItem('rtp-text-size', currentTextSize);
         });

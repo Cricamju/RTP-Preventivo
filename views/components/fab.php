@@ -58,5 +58,3 @@
         </svg>
     </button>
 </div>
-
-<script src="/static/js/theme.js?v=4"></script>

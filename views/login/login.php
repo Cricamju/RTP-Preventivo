@@ -4,14 +4,30 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login | RTP-Preventivo</title>
+    <meta name="theme-color" content="#009345">
+    <link rel="manifest" href="/manifest.json">
+    <script>
+        (() => {
+            const mode = localStorage.getItem('rtp-theme-mode') || 'auto';
+            const light = mode === 'auto'
+                ? (new Date().getHours() >= 7 && new Date().getHours() < 19)
+                : localStorage.getItem('rtp-theme') === 'light';
+            if (light) document.documentElement.dataset.initialTheme = 'light';
+        })();
+    </script>
     <link rel="icon" href="/static/img/logos/main_logo.png" type="image/png">
     
     <!-- 🟢 RUTAS DE CSS ORGANIZADAS -->
-    <link rel="stylesheet" href="/static/css/base/base_public.css">
+    <link rel="stylesheet" href="/static/css/base/base_public.css?v=2.1">
     <link rel="stylesheet" href="/static/css/login/login.css">
     <link rel="stylesheet" href="/static/css/components/accessibility.css">
 </head>
 <body>
+    <script>
+        if (document.documentElement.dataset.initialTheme === 'light') {
+            document.body.classList.add('light-theme');
+        }
+    </script>
 
     <div class="overlay"></div>
 
@@ -60,8 +76,9 @@
     ?>
     
     <!-- 🟢 SCRIPTS DE COMPONENTES (INCLUYENDO GESTIÓN DE TEMAS) -->
-    <script src="/static/js/components/theme.js"></script>
+    <script src="/static/js/components/theme.js?v=2.1"></script>
     <script src="/static/js/components/cache-control.js"></script>
+    <script src="/static/js/components/service-worker-registration.js?v=1.0"></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             setTimeout(() => {

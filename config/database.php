@@ -31,9 +31,6 @@ try {
     // 1. Conexión del sistema (Login y gestión de usuarios)
     $pdo = new PDO("pgsql:host=$host;port=$port;dbname=$dbLocal;", $user, $pass, $options);
 
-    // 2. Conexión operativa (Control de Odómetros: RTP + Metrobús)
-    $pdoStaging = new PDO("pgsql:host=$host;port=$port;dbname=$dbStaging;", $user, $pass, $options);
-
     // Mantener verificación de tabla usuarios en db_postgres
     $queryUsuarios = "
         CREATE TABLE IF NOT EXISTS usuarios (
@@ -54,4 +51,12 @@ try {
 
 } catch (\PDOException $e) {
     die("Error crítico de conexión a PostgreSQL: " . $e->getMessage());
+}
+
+try {
+    // Conexión operativa (Control de Odómetros: RTP + Metrobús)
+    $pdoStaging = new PDO("pgsql:host=$host;port=$port;dbname=$dbStaging;", $user, $pass, $options);
+} catch (\PDOException $e) {
+    $pdoStaging = null;
+    error_log('No se pudo conectar a la base operativa de Odómetro: ' . $e->getMessage());
 }

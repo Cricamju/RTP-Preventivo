@@ -136,10 +136,29 @@ body.light-theme .master-table-wrapper {
 }
 
 @media (max-width: 768px) {
+    body.table-module-active {
+        height: 100vh;
+        height: 100dvh;
+        min-height: 0 !important;
+        overflow: hidden !important;
+        padding-top: 82px !important;
+    }
+
     main.content-area {
-        flex: 1 0 auto !important;
-        min-height: calc(100vh - 70px) !important;
-        padding: 20px 20px 110px !important;
+        flex: 1 1 0% !important;
+        width: 100% !important;
+        height: auto !important;
+        max-height: none !important;
+        min-height: 0 !important;
+        overflow: hidden !important;
+        padding: 8px 12px 142px !important;
+    }
+
+    body.table-module-active main.content-area {
+        height: auto !important;
+        max-height: none !important;
+        min-height: 0 !important;
+        padding: 12px 12px 84px !important;
     }
 
     .module-sticky-header {
@@ -148,18 +167,20 @@ body.light-theme .master-table-wrapper {
     }
 
     .management-card.master-card {
-        flex: 0 0 auto !important;
-        min-height: 300px !important;
+        flex: 1 1 0% !important;
+        min-height: 0 !important;
         height: auto !important;
         max-height: none !important;
-        margin: 16px auto !important;
-        width: calc(100% - 24px) !important;
-        max-width: calc(100% - 24px) !important;
+        margin: 0 auto !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 12px !important;
     }
 
     .master-table-wrapper {
-        flex: 0 1 auto !important;
-        max-height: calc(100vh - 300px);
+        flex: 1 1 0% !important;
+        min-height: 0 !important;
+        max-height: none !important;
     }
 
     .master-table-wrapper thead th {
@@ -167,7 +188,8 @@ body.light-theme .master-table-wrapper {
         backdrop-filter: blur(8px);
     }
 
-    .module-sticky-header {
-        z-index: 800;
+    .module-empty-card {
+        max-height: calc(100% - 24px);
+        overflow-y: auto;
     }
 }

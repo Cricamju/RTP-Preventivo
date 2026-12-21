@@ -61,19 +61,23 @@ main.content-area { padding: 0 !important; display: block !important; }
 }
 
 .excel-table { 
-    width: 100%; min-width: 1410px; /* 🟢 Fuerza scroll lateral si la pantalla es pequeña */
-    table-layout: fixed; /* 🟢 Obliga a respetar los tamaños del colgroup */
+    width: auto;
+    min-width: 100%;
+    table-layout: auto;
     border-collapse: collapse; color: var(--text-light); font-size: 0.85rem; text-align: center; 
 }
+.excel-table colgroup col { width: auto !important; }
 
 /* 🟢 LA MAGIA SÓLIDA DE LAS CABECERAS */
 .excel-table th {
     background: #151815; /* Sólido puro para tapar las filas debajo */
     padding: 10px 5px; font-size: 0.8rem; font-weight: 600; cursor: pointer; user-select: none;
     white-space: nowrap; border-bottom: 2px solid var(--rtp-green); border-right: 1px solid rgba(255, 255, 255, 0.1);
-    position: relative; z-index: 40; /* Crucial para el JS */
+    position: sticky; top: 0; z-index: 40; /* Keeps headers above rows during table scroll */
     transition: background 0.2s, color 0.2s;
 }
+.excel-table thead tr:first-child th { top: 0; z-index: 42; }
+.excel-table thead tr:nth-child(2) th { top: 36px; z-index: 41; }
 .excel-table th:hover { color: var(--rtp-green); background: rgba(255, 255, 255, 0.05); }
 
 .excel-table td { padding: 0; position: relative; border-bottom: 1px solid rgba(255, 255, 255, 0.1); border-right: 1px solid rgba(255, 255, 255, 0.1); }
@@ -120,3 +124,126 @@ body.light-theme .excel-input:read-only { color: #4b5563; background: #f9fafb; }
 body.light-theme select.excel-input option { background: #ffffff; color: #111827; }
 body.light-theme .pagination-wrapper { background: rgba(255, 255, 255, 0.5); }
 body.light-theme .page-btn { color: #111827; border-color: #d1d5db; }
+
+@media (max-width: 768px) {
+    body:has(.gsp-sticky-header) {
+        height: 100vh;
+        height: 100dvh;
+        min-height: 0;
+        overflow: hidden;
+        padding-top: 82px;
+    }
+
+    body:has(.gsp-sticky-header) main.content-area {
+        display: flex !important;
+        flex: 1 1 0% !important;
+        flex-direction: column;
+        min-height: 0 !important;
+        overflow: hidden !important;
+        padding: 8px 12px 142px !important;
+    }
+
+    .gsp-sticky-header {
+        position: relative;
+        top: 0;
+        flex: 0 0 auto;
+        padding: 8px 10px;
+        margin: 0 0 8px;
+        border-radius: 14px;
+    }
+
+    .gsp-sticky-header .header-content-inline {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+    }
+
+    .gsp-sticky-header .inline-title,
+    .gsp-sticky-header .inline-search,
+    .gsp-sticky-header .inline-controls {
+        grid-column: 1;
+        min-width: 0;
+        width: 100%;
+        max-width: none;
+    }
+
+    .gsp-sticky-header .inline-title h2 {
+        min-width: 0;
+        font-size: clamp(0.95rem, 3.8vw, 1.15rem);
+        line-height: 1.2;
+        white-space: normal;
+    }
+
+    .gsp-sticky-header #search-input {
+        width: 100%;
+        min-height: 44px;
+        box-sizing: border-box;
+    }
+
+    .gsp-sticky-header .inline-controls {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        align-items: stretch;
+        gap: 8px;
+    }
+
+    .gsp-sticky-header .inline-controls .btn-export,
+    .gsp-sticky-header .inline-controls .btn-toggle-mode {
+        min-width: 0;
+        min-height: 44px;
+        padding: 6px;
+        font-size: 0.72rem;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .gsp-sticky-header #admin-tools {
+        grid-column: 1 / -1;
+        justify-content: stretch;
+        gap: 8px;
+    }
+
+    .gsp-sticky-header #admin-tools .btn-primary {
+        flex: 1 1 0;
+        min-height: 44px;
+        padding: 6px;
+        font-size: 0.78rem;
+    }
+
+    .gsp-card {
+        display: flex;
+        flex: 1 1 0%;
+        flex-direction: column;
+        min-height: 0;
+        max-width: 100%;
+        margin: 0 auto;
+        padding: 8px;
+        overflow: hidden;
+    }
+
+    .gsp-card > .table-wrapper {
+        flex: 1 1 0%;
+        min-height: 0;
+        overflow: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .gsp-card > .pagination-wrapper {
+        position: static !important;
+        bottom: auto !important;
+        left: auto !important;
+        z-index: 2500;
+        align-self: center;
+        flex: 0 0 auto;
+        width: max-content;
+        max-width: 100%;
+        padding: 6px 10px;
+        margin: 8px 0 0;
+        transform: none !important;
+    }
+
+    .gsp-card > .pagination-wrapper .page-btn {
+        padding: 6px 9px;
+        font-size: 0.82rem;
+    }
+}

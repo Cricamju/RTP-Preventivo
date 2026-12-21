@@ -1,3 +1,5 @@
-#tabla-servicios-preventivos {
-    min-width: 1100px !important;
+@media (min-width: 769px) {
+    #tabla-servicios-preventivos {
+        min-width: 1100px !important;
+    }
 }

@@ -1,4 +1,19 @@
 /* static/js/components/sidebar.js */
+const sidebar = document.getElementById('sidebar');
+
+if (sidebar && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    let hoverTimer;
+
+    sidebar.addEventListener('mouseenter', () => {
+        hoverTimer = window.setTimeout(() => sidebar.classList.add('hover-expanded'), 500);
+    });
+
+    sidebar.addEventListener('mouseleave', () => {
+        window.clearTimeout(hoverTimer);
+        sidebar.classList.remove('hover-expanded');
+    });
+}
+
 const userProfileBtn = document.getElementById('user-profile-btn');
 const userDropdown = document.getElementById('user-dropdown');
 
@@ -26,11 +41,25 @@ const reportesGroup = document.getElementById('reportes-group');
 const btnToggleReportes = document.getElementById('btn-toggle-reportes');
 
 if (reportesGroup && btnToggleReportes) {
+    const closeReportesOnMobile = () => {
+        if (window.innerWidth > 768) return;
+        reportesGroup.classList.remove('open');
+        btnToggleReportes.setAttribute('aria-expanded', 'false');
+    };
+
+    if (reportesGroup.querySelector('.sidebar-sublink.active')) {
+        closeReportesOnMobile();
+    }
+
     btnToggleReportes.addEventListener('click', (event) => {
         event.preventDefault();
         event.stopPropagation();
         const isOpen = reportesGroup.classList.toggle('open');
         btnToggleReportes.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    });
+
+    reportesGroup.querySelectorAll('.sidebar-sublink').forEach(link => {
+        link.addEventListener('click', closeReportesOnMobile);
     });
 
     document.addEventListener('click', (event) => {
@@ -44,47 +73,3 @@ if (reportesGroup && btnToggleReportes) {
         }
     });
 }
-
-/* =========================================
-   LÓGICA DE OCULTAMIENTO INTELIGENTE (MÓVIL)
-   ========================================= */
-const sidebar = document.getElementById('sidebar');
-
-function handleMobileScroll() {
-    if (!sidebar) return;
-
-    if (window.innerWidth > 768) {
-        sidebar.classList.remove('sidebar-hidden', 'sidebar-at-bottom');
-        return;
-    }
-
-    const scrollHeight = document.documentElement.scrollHeight;
-    const clientHeight = document.documentElement.clientHeight;
-    const scrollTop = window.scrollY || document.documentElement.scrollTop;
-
-    if (scrollHeight <= clientHeight + 10) {
-        sidebar.classList.remove('sidebar-hidden', 'sidebar-at-bottom');
-        return;
-    }
-
-    const isAtBottom = Math.ceil(scrollTop + clientHeight) >= (scrollHeight - 20);
-    const isAtTop = scrollTop <= 20;
-
-    if (isAtBottom) {
-        sidebar.classList.remove('sidebar-hidden');
-        sidebar.classList.add('sidebar-at-bottom');
-    } else if (isAtTop) {
-        sidebar.classList.remove('sidebar-hidden');
-        sidebar.classList.remove('sidebar-at-bottom');
-    } else {
-        sidebar.classList.add('sidebar-hidden');
-        sidebar.classList.remove('sidebar-at-bottom');
-        if (reportesGroup) {
-            reportesGroup.classList.remove('open');
-        }
-    }
-}
-
-window.addEventListener('scroll', handleMobileScroll);
-window.addEventListener('resize', handleMobileScroll);
-document.addEventListener('DOMContentLoaded', handleMobileScroll);

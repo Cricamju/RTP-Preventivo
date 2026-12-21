@@ -30,19 +30,19 @@
     <div class="table-wrapper">
         <table class="users-table excel-table" id="gsp-table">
             <colgroup>
-                <col style="width: 80px;">
-                <col style="width: 130px;">
-                <col style="width: 90px;">
-                <col style="width: 130px;">
-                <col style="width: 110px;">
-                <col style="width: 130px;">
-                <col style="width: 110px;">
-                <col style="width: 110px;">
-                <col style="width: 90px;">
-                <col style="width: 130px;">
-                <col style="width: 180px;">
-                <col style="width: 120px;">
-                <col id="col-acciones" style="display: none; width: 60px;">
+                <col>
+                <col>
+                <col>
+                <col>
+                <col>
+                <col>
+                <col>
+                <col>
+                <col>
+                <col>
+                <col>
+                <col>
+                <col id="col-acciones" style="display: none;">
             </colgroup>
             <thead>
                 <tr class="header-row-1">
@@ -78,4 +78,4 @@
 <script>
     const userRole = "<?= strtolower($role) ?>";
 </script>
-<script src="/static/js/modulos/ gsp.js?v=16.0"></script>
+<script src="/static/js/modulos/gsp.js?v=16.0"></script>

@@ -3,9 +3,10 @@
 const tableBody = document.getElementById('odometro-body');
 
 let data = [];
-let catalogoMantenimiento = [];
 let moduloCargado = null;
-let cargandoModulo = false;
+let errorConexionModulo = false;
+let moduloRequestId = 0;
+let moduleRequestController = null;
 
 let currentPage = 1;
 const rowsPerPage = 100; 
@@ -29,87 +30,6 @@ const odometroTable = createRtpDataTable({
     onFilterChange: () => filterTable(),
     onSelectionChange: () => filterTable(false)
 });
-
-function obtenerPerfilMantenimiento(modelo) {
-    const nombreModelo = (modelo || '').toString().toLowerCase();
-
-    return catalogoMantenimiento.find(perfil => {
-        const coincide = (perfil.alias || []).some(alias => nombreModelo.includes(alias));
-        if (!coincide) return false;
-        if ((perfil.requiere || []).some(texto => !nombreModelo.includes(texto))) return false;
-        if (perfil.requiereUno?.length && !perfil.requiereUno.some(texto => nombreModelo.includes(texto))) return false;
-        return !(perfil.excluye || []).some(texto => nombreModelo.includes(texto));
-    }) || null;
-}
-
-function calcularSemaforoMantenimiento(kmAcum, perfil, datosDisponibles = true) {
-    const km = Number(kmAcum);
-    if (!perfil || !datosDisponibles || kmAcum === null || kmAcum === undefined || kmAcum === '' || !Number.isFinite(km) || km < 0) {
-        return {
-            disponible: false,
-            color: 'gris',
-            texto: 'No disponible',
-            servicioTexto: 'No disponible',
-            metaKm: null,
-            numLetras: 0,
-            prioridad: 99
-        };
-    }
-
-    const servicios = Object.entries(perfil.servicios || {});
-    const intervaloBase = Math.min(...servicios.map(([, intervalo]) => Number(intervalo)));
-    if (!Number.isFinite(intervaloBase)) {
-        return {
-            disponible: false,
-            color: 'gris',
-            texto: 'No disponible',
-            servicioTexto: 'No disponible',
-            metaKm: null,
-            numLetras: 0,
-            prioridad: 99
-        };
-    }
-
-    const ultimoHito = Math.floor(km / intervaloBase) * intervaloBase;
-    const metaKm = ultimoHito > 0 ? ultimoHito : intervaloBase;
-    const letras = servicios
-        .filter(([, intervalo]) => metaKm % Number(intervalo) === 0)
-        .map(([letra]) => letra);
-    const servicioTexto = letras.join(' + ');
-
-    let color;
-    let estado;
-    let prioridad;
-    if (ultimoHito > 0) {
-        if (km - ultimoHito <= 500) {
-            color = 'amarillo';
-            estado = 'Próximo';
-            prioridad = 2;
-        } else {
-            color = 'rojo';
-            estado = 'Vencido';
-            prioridad = 1;
-        }
-    } else if (metaKm - km <= 1000) {
-        color = 'amarillo';
-        estado = 'Próximo';
-        prioridad = 2;
-    } else {
-        color = 'verde';
-        estado = 'Seguro';
-        prioridad = 3;
-    }
-
-    return {
-        disponible: true,
-        color,
-        texto: `${estado} (${servicioTexto})`,
-        servicioTexto,
-        metaKm,
-        numLetras: letras.length,
-        prioridad
-    };
-}
 
 function renderPagination(totalUnselectedCount) {
     odometroTable.renderPagination(totalUnselectedCount, currentPage, (nuevaPagina) => {
@@ -136,38 +56,88 @@ function marcarUnidadEnReparacion(economico) {
 
 let filteredData = []; 
 
-async function cargarDatosModulo(modulo, resetPage = true) {
-    if (cargandoModulo) return;
-    cargandoModulo = true;
+function mostrarEstadoModulo(icono, titulo, mensaje) {
+    const emptyStateDiv = document.getElementById('odometro-empty-state');
+    const iconElement = emptyStateDiv?.querySelector('.empty-icon');
+    const titleElement = emptyStateDiv?.querySelector('h3');
+    const messageElement = emptyStateDiv?.querySelector('p');
+    const tableWrapper = document.getElementById('table-wrapper-container');
+    const paginationWrapper = document.getElementById('pagination-wrapper-container');
 
+    if (!emptyStateDiv || !iconElement || !titleElement || !messageElement) {
+        throw new Error('No se encontró el estado vacío del módulo de odómetros.');
+    }
+
+    iconElement.textContent = icono;
+    titleElement.textContent = titulo;
+    messageElement.textContent = mensaje;
+    emptyStateDiv.hidden = false;
+    tableBody.replaceChildren();
+    if (tableWrapper) tableWrapper.style.display = 'none';
+    if (paginationWrapper) paginationWrapper.style.display = 'none';
+    if (typeof setTableModuleActive === 'function') setTableModuleActive(false);
+}
+
+async function cargarDatosModulo(modulo, resetPage = true) {
+    const requestId = ++moduloRequestId;
+    moduleRequestController?.abort();
+    const controller = new AbortController();
+    moduleRequestController = controller;
+    errorConexionModulo = false;
+
+    const tableWrapper = document.getElementById('table-wrapper-container');
+    const paginationWrapper = document.getElementById('pagination-wrapper-container');
+    const emptyStateDiv = document.getElementById('odometro-empty-state');
+    if (tableWrapper) tableWrapper.style.display = 'none';
+    if (paginationWrapper) paginationWrapper.style.display = 'none';
+    if (emptyStateDiv) emptyStateDiv.hidden = true;
+    tableBody.replaceChildren();
+
+    let responseProcessed = false;
     try {
-        const response = await fetch(`/api/odometro?modulo=${encodeURIComponent(modulo)}`);
-        const json = await response.json();
+        const request = fetch(
+            `/api/odometro?modulo=${encodeURIComponent(modulo)}`,
+            { signal: controller.signal }
+        ).then(async response => {
+            const json = await response.json();
+            responseProcessed = true;
+            return { response, json };
+        });
+        const { response, json } = window.RtpLoadingOverlay
+            ? await window.RtpLoadingOverlay.track(request, 200)
+            : await request;
+
+        if (requestId !== moduloRequestId) return;
 
         if (!response.ok || json.status !== 'success') {
+            errorConexionModulo = json.codigo === 'database_unavailable';
             throw new Error(json.mensaje || 'Error al obtener datos de odómetros');
         }
 
-        catalogoMantenimiento = json.catalogoMantenimiento || [];
+        errorConexionModulo = false;
+        const catalogoMantenimiento = json.catalogoMantenimiento || [];
         data = (json.data || []).map(item => {
-            const estadoMant = item.estadoMant || calcularSemaforoMantenimiento(
+            const perfilMantenimiento = item.perfilMantenimiento
+                || RtpMaintenanceStatus.getProfile(item.modelo, catalogoMantenimiento);
+            const estadoMant = RtpMaintenanceStatus.calculate(
                 item.kmAcum,
-                item.perfilMantenimiento,
+                perfilMantenimiento,
                 item.mantenimientoDisponible
             );
             return {
                 ...item,
                 id: Number(item.id),
+                perfilMantenimiento,
                 estadoMant: estadoMant,
                 siguienteServicio: estadoMant.servicioTexto
             };
         });
 
         moduloCargado = modulo;
-        cargandoModulo = false;
         filterTable(resetPage);
     } catch (error) {
-        cargandoModulo = false;
+        if (requestId !== moduloRequestId || error.name === 'AbortError') return;
+        if (!responseProcessed) errorConexionModulo = true;
         data = [];
         filteredData = [];
         moduloCargado = null;
@@ -175,6 +145,8 @@ async function cargarDatosModulo(modulo, resetPage = true) {
         if (typeof showToast === 'function') {
             showToast(`⚠️ Error al consultar Módulo ${modulo}: ${error.message}`, 'error', 5000);
         }
+    } finally {
+        if (requestId === moduloRequestId) moduleRequestController = null;
     }
 }
 
@@ -205,11 +177,22 @@ function renderTable() {
     const paginationWrapper = document.getElementById('pagination-wrapper-container');
 
     if (!selectedModule) {
-        if (emptyStateDiv) emptyStateDiv.hidden = false;
-        if (tableBody) tableBody.innerHTML = '';
-        if (tableWrapper) tableWrapper.style.display = 'none';
-        if (paginationWrapper) paginationWrapper.style.display = 'none';
-        if (typeof setTableModuleActive === 'function') setTableModuleActive(false);
+        errorConexionModulo = false;
+        mostrarEstadoModulo(
+            '📌',
+            'Seleccione un módulo',
+            'Seleccione un módulo en la barra superior para consultar el parque vehicular.'
+        );
+        actualizarEstadoFAB();
+        return;
+    }
+
+    if (errorConexionModulo) {
+        mostrarEstadoModulo(
+            '⚠️',
+            'No hay conexión con la base de datos',
+            'No fue posible consultar las unidades. Verifique la conexión e intente de nuevo.'
+        );
         actualizarEstadoFAB();
         return;
     }
@@ -267,7 +250,7 @@ function renderTable() {
             ? 'Mantenimiento no disponible'
             : `Próx. Meta: ${row.estadoMant.metaKm} Km`;
 
-        let actionOrdenCell = `<td style="text-align: center;"><a href="/orden-reparacion?economico=${row.economico}&modulo=${row.modulo}&servicio=${encodeURIComponent(row.siguienteServicio)}&modelo=${encodeURIComponent(row.modelo)}&color=${row.estadoMant.color}&fecha_odo=${encodeURIComponent(row.fechaActual)}&km_odo=${encodeURIComponent(row.kmActual)}&fecha_mant=${encodeURIComponent(row.fechaMant)}&km_mant=${encodeURIComponent(row.kmMant)}&km_acum=${encodeURIComponent(row.kmAcum)}&dias=${encodeURIComponent(row.dias)}" onclick="event.stopPropagation(); marcanUnidadYRefrescar('${row.economico}')" class="btn-action-doc" title="Generar Orden de Reparación">📄 Orden</a></td>`;
+        let actionOrdenCell = `<td style="text-align: center;"><a href="/orden-reparacion?economico=${encodeURIComponent(row.economico)}&modulo=${encodeURIComponent(row.modulo)}&origen=odometro" onclick="event.stopPropagation(); marcanUnidadYRefrescar('${row.economico}')" class="btn-action-doc" title="Generar Orden de Reparación">📄 Orden</a></td>`;
 
         tr.style.cursor = 'pointer';
         
@@ -296,7 +279,7 @@ function renderTable() {
             <td style="text-align: center; font-weight: bold; font-size: 0.8rem; color: var(--text-muted);">${numeroConteo}</td>
             ${logoCell}
             <td class="odometro-centered-cell"><input type="text" class="excel-input" value="${row.economico}" readonly></td>
-            <td><input type="text" class="excel-input" value="${row.modelo}" readonly style="font-size: 0.75rem; text-align: left; padding-left: 6px;"></td>
+            <td class="odometro-model-cell"></td>
             
             <td class="odometro-centered-cell"><input type="date" class="excel-input" value="${row.fechaMant}" readonly></td>
             <td class="odometro-centered-cell"><input type="number" step="0.1" class="excel-input" value="${row.kmMant ?? ''}" readonly></td>
@@ -304,13 +287,16 @@ function renderTable() {
             <td class="odometro-centered-cell"><input type="number" step="0.1" class="excel-input" value="${row.kmActual ?? ''}" readonly></td>
             <td class="odometro-centered-cell"><input type="number" step="0.1" class="excel-input" value="${row.kmAcum ?? ''}" readonly title="${metaKmTitle}"></td>
             
-            <td style="text-align: center; vertical-align: middle;">
-                <span class="semaforo-badge-cell ${colorClass}">● ${row.estadoMant.texto}</span>
-            </td>
+            <td></td>
 
             ${actionOrdenCell}
             ${detailsCell}
         `;
+        const modelCell = tr.querySelector('.odometro-model-cell');
+        modelCell.textContent = row.modelo || '';
+        modelCell.title = row.modelo || '';
+        modelCell.addEventListener('click', event => event.stopPropagation());
+        tr.children[9].replaceWith(RtpMaintenanceStatus.createCell(row.estadoMant));
         tableBody.appendChild(tr);
 
         if (isExpanded) {
@@ -385,6 +371,9 @@ function filterTable(resetPage = true) {
     }
 
     if (!selectedModule) {
+        moduloRequestId += 1;
+        moduleRequestController?.abort();
+        moduleRequestController = null;
         data = [];
         moduloCargado = null;
         filteredData = [];

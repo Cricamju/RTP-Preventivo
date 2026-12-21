@@ -117,7 +117,9 @@ switch ($requestUri) {
         if (!isset($_SESSION['rol'])) { header("Location: /"); exit; }
         $puede_seleccionar_modulo = rtpCanSelectAnyModule();
         $modulo_asignado = rtpNormalizeModuleId($_SESSION['modulo_usuario'] ?? '');
-        $moduloActivo = $puede_seleccionar_modulo ? '' : ($modulo_asignado ?? '');
+        $moduloActivo = $puede_seleccionar_modulo
+            ? (rtpNormalizeModuleId($_SESSION['filtro_modulo_ordenes'] ?? '') ?? '')
+            : ($modulo_asignado ?? '');
 
         // El repositorio entrega filas normalizadas; la vista no depende del origen de datos.
         /** @var list<array{economico: string, modulo: string, modelo: string, tipo_servicio: string, color: string, fecha_alta: string, no_orden: string, fecha_odo: string, km_odo: string, fecha_mant: string, km_mant: string, km_acum: string, dias: string}> $ordenes */
@@ -193,7 +195,14 @@ switch ($requestUri) {
         
     case '/orden-reparacion':
         if (!isset($_SESSION['rol'])) { header("Location: /"); exit; }
-        if (!rtpUserCanAccessModule($_GET['modulo'] ?? '')) {
+        $moduloSolicitado = rtpNormalizeModuleId($_GET['modulo'] ?? '');
+        $economicoSolicitado = $_GET['economico'] ?? '';
+        $esEdicionOrden = ($_GET['editar'] ?? '') === '1';
+        $origenOrden = ($_GET['origen'] ?? '') === 'ordenes' ? 'ordenes' : 'odometro';
+        if ($moduloSolicitado === null
+            || !is_string($economicoSolicitado)
+            || trim($economicoSolicitado) === ''
+            || !rtpUserCanAccessModule($moduloSolicitado)) {
             http_response_code(403);
             $error_codigo = 403;
             $error_mensaje = 'Acceso denegado';
@@ -202,50 +211,370 @@ switch ($requestUri) {
             include __DIR__ . '/views/base.php';
             break;
         }
+
+        if ($esEdicionOrden) {
+            $_SESSION['filtro_modulo_ordenes'] = $moduloSolicitado;
+        }
+
+        try {
+            if ($esEdicionOrden) {
+                $contextoEdicionOrden = rtpGetOpenRepairOrderEditContext(
+                    trim($economicoSolicitado),
+                    $moduloSolicitado
+                );
+                $contextoUnidadOrden = $contextoEdicionOrden;
+            } else {
+                $contextoEdicionOrden = null;
+                $contextoUnidadOrden = rtpGetRepairOrderUnitContext(
+                    trim($economicoSolicitado),
+                    $moduloSolicitado
+                );
+            }
+        } catch (PDOException $e) {
+            error_log('Error al consultar el contexto de una orden: ' . $e->getMessage());
+            http_response_code(503);
+            $error_codigo = 503;
+            $error_mensaje = 'Servicio temporalmente no disponible';
+            $error_descripcion = 'No se pudieron consultar los datos actuales de la unidad u orden. Intenta de nuevo más tarde.';
+            $content_view = __DIR__ . '/views/error/error_private.php';
+            include __DIR__ . '/views/base.php';
+            break;
+        } catch (RuntimeException $e) {
+            error_log('Error al consultar el contexto de una orden: ' . $e->getMessage());
+            http_response_code(503);
+            $error_codigo = 503;
+            $error_mensaje = 'Servicio temporalmente no disponible';
+            $error_descripcion = 'No se pudieron consultar los datos actuales de la unidad u orden. Intenta de nuevo más tarde.';
+            $content_view = __DIR__ . '/views/error/error_private.php';
+            include __DIR__ . '/views/base.php';
+            break;
+        }
+
+        if ($contextoUnidadOrden === null) {
+            http_response_code(404);
+            $error_codigo = 404;
+            $error_mensaje = $esEdicionOrden ? 'Orden no disponible' : 'Unidad no disponible';
+            $error_descripcion = $esEdicionOrden
+                ? 'La orden ya no está abierta o no pertenece a esta unidad y módulo.'
+                : 'La unidad no está activa en ese módulo o ya tiene una orden de reparación abierta.';
+            $content_view = __DIR__ . '/views/error/error_private.php';
+            include __DIR__ . '/views/base.php';
+            break;
+        }
+
+        foreach ([
+            'economico',
+            'modulo',
+            'modelo',
+            'fecha_odo',
+            'km_odo',
+            'fecha_mant',
+            'km_mant',
+            'km_acum',
+            'dias',
+        ] as $contextKey) {
+            $_GET[$contextKey] = $contextoUnidadOrden[$contextKey] ?? '';
+        }
+        if ($esEdicionOrden) {
+            $_GET['fecha_alta'] = $contextoUnidadOrden['fecha_alta'];
+        }
+
         $page_title = "Detalle y Orden de Reparación";
         $content_view = __DIR__ . "/views/modulos/odometro/generar_orden_reparacion.php";
         include __DIR__ . '/views/base.php';
         break;
 
-    case '/guardar-orden':
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            require_once __DIR__ . '/helpers/semaforo_helper.php';
-            
-            $economico = $_POST['economico'] ?? 'N/A';
-            $moduloSolicitado = rtpNormalizeModuleId($_POST['modulo'] ?? '');
-            if ($moduloSolicitado === null || !rtpUserCanAccessModule($moduloSolicitado)) {
-                http_response_code(403);
-                exit('No tienes permiso para guardar órdenes en ese módulo.');
-            }
-            $modulo = $moduloSolicitado;
-            $modelo = $_POST['modelo'] ?? '';
-            $kmOdo = normalizarKilometrajePHP($_POST['km_odo'] ?? null);
-            $kmMant = normalizarKilometrajePHP($_POST['km_mant'] ?? null);
-            $datosMantenimientoDisponibles = $kmOdo !== null && $kmMant !== null && $kmOdo >= $kmMant;
-            $km_acum = $datosMantenimientoDisponibles ? round($kmOdo - $kmMant, 2) : null;
-            
-            $_SESSION['filtro_modulo_ordenes'] = $modulo;
-            $semaforoInfo = calcularSemaforoMantenimientoPHP($km_acum, $modelo, $datosMantenimientoDisponibles);
-
-            $nuevaOrden = [
-                'economico' => $economico,
-                'modulo' => $modulo,
-                'modelo' => $modelo,
-                'tipo_servicio' => $semaforoInfo['servicioTexto'],
-                'color' => $semaforoInfo['color'],
-                'fecha_alta' => $_POST['fecha_alta'] ?? date('Y-m-d'),
-                'no_orden' => rand(500, 999), 
-                'fecha_odo' => $_POST['fecha_odo'] ?? date('d-m-Y'),
-                'km_odo' => $_POST['km_odo'] ?? '0.0',
-                'fecha_mant' => $_POST['fecha_mant'] ?? 'N/A',
-                'km_mant' => $_POST['km_mant'] ?? '0.0',
-                'km_acum' => $km_acum,
-                'dias' => $_POST['dias'] ?? '0'
-            ];
-
-            rtpSaveRepairOrder($nuevaOrden);
+    case '/autorizar-mantenimiento':
+        header('Content-Type: application/json; charset=utf-8');
+        if (!isset($_SESSION['rol'])) {
+            http_response_code(401);
+            echo json_encode(['status' => 'error', 'mensaje' => 'Inicia sesión para continuar.']);
+            exit;
         }
-        header("Location: /ordenes-reparacion");
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['status' => 'error', 'mensaje' => 'Método no permitido.']);
+            exit;
+        }
+
+        $csrfToken = $_POST['csrf_token'] ?? '';
+        $formToken = $_POST['form_token'] ?? '';
+        $letter = $_POST['letra'] ?? '';
+        if (!is_string($letter)) {
+            http_response_code(400);
+            echo json_encode(['status' => 'error', 'mensaje' => 'La letra solicitada no es válida.']);
+            exit;
+        }
+        $letter = strtoupper($letter);
+        if (!is_string($csrfToken)
+            || !isset($_SESSION['maintenance_csrf_token'])
+            || !hash_equals($_SESSION['maintenance_csrf_token'], $csrfToken)) {
+            http_response_code(403);
+            echo json_encode(['status' => 'error', 'mensaje' => 'La sesión del formulario expiró. Recarga la página.']);
+            exit;
+        }
+
+        $formContext = is_string($formToken)
+            ? ($_SESSION['maintenance_order_forms'][$formToken] ?? null)
+            : null;
+        if (!is_array($formContext) || ($formContext['expires_at'] ?? 0) < time()) {
+            http_response_code(410);
+            echo json_encode(['status' => 'error', 'mensaje' => 'El formulario expiró. Recarga la página.']);
+            exit;
+        }
+        $authorizedModule = rtpNormalizeModuleId($formContext['modulo'] ?? '');
+        if ($authorizedModule === null || !rtpUserCanAccessModule($authorizedModule)) {
+            http_response_code(403);
+            echo json_encode(['status' => 'error', 'mensaje' => 'No tienes permiso para autorizar este módulo.']);
+            exit;
+        }
+        if (!in_array($letter, $formContext['letters'] ?? [], true)) {
+            http_response_code(400);
+            echo json_encode(['status' => 'error', 'mensaje' => 'La letra solicitada no está disponible para esta unidad.']);
+            exit;
+        }
+        if (in_array($letter, $formContext['scheduled_letters'] ?? [], true)) {
+            echo json_encode(['status' => 'success', 'mensaje' => 'El mantenimiento ya está programado.']);
+            exit;
+        }
+        if (!in_array($letter, $formContext['catalog_letters'] ?? [], true)) {
+            http_response_code(422);
+            echo json_encode(['status' => 'error', 'mensaje' => 'Información no disponible para esta letra.']);
+            exit;
+        }
+
+        $blockedUntil = (int) ($_SESSION['maintenance_admin_blocked_until'] ?? 0);
+        if ($blockedUntil > time()) {
+            http_response_code(429);
+            echo json_encode(['status' => 'error', 'mensaje' => 'Demasiados intentos. Intenta de nuevo más tarde.']);
+            exit;
+        }
+
+        $password = $_POST['admin_password'] ?? '';
+        if (!is_string($password) || $password === '' || strlen($password) > 1024) {
+            http_response_code(400);
+            echo json_encode(['status' => 'error', 'mensaje' => 'Escribe la contraseña de una cuenta administrativa activa.']);
+            exit;
+        }
+
+        try {
+            $adminUsername = rtpVerifyAdminPassword($password);
+        } catch (PDOException $e) {
+            error_log('Error al verificar autorización administrativa: ' . $e->getMessage());
+            http_response_code(503);
+            echo json_encode(['status' => 'error', 'mensaje' => 'No se pudo verificar la autorización. Intenta más tarde.']);
+            exit;
+        } catch (RuntimeException $e) {
+            error_log('Error al verificar autorización administrativa: ' . $e->getMessage());
+            http_response_code(503);
+            echo json_encode(['status' => 'error', 'mensaje' => 'No se pudo verificar la autorización. Intenta más tarde.']);
+            exit;
+        }
+
+        if ($adminUsername === null) {
+            $attempts = (int) ($_SESSION['maintenance_admin_attempts'] ?? 0) + 1;
+            $_SESSION['maintenance_admin_attempts'] = $attempts;
+            if ($attempts >= 5) {
+                $_SESSION['maintenance_admin_blocked_until'] = time() + 300;
+                $_SESSION['maintenance_admin_attempts'] = 0;
+            }
+            http_response_code(403);
+            echo json_encode(['status' => 'error', 'mensaje' => 'La contraseña no corresponde a una cuenta administrativa activa.']);
+            exit;
+        }
+
+        $_SESSION['maintenance_admin_attempts'] = 0;
+        $formContext['authorized_letters'][$letter] = $adminUsername;
+        $_SESSION['maintenance_order_forms'][$formToken] = $formContext;
+        echo json_encode(['status' => 'success', 'mensaje' => 'Letra autorizada para esta orden.']);
+        exit;
+
+    case '/guardar-orden':
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            http_response_code(405);
+            exit('Método no permitido.');
+        }
+
+        $csrfToken = $_POST['csrf_token'] ?? '';
+        $formToken = $_POST['form_token'] ?? '';
+        if (!is_string($csrfToken)
+            || !isset($_SESSION['maintenance_csrf_token'])
+            || !hash_equals($_SESSION['maintenance_csrf_token'], $csrfToken)) {
+            http_response_code(403);
+            exit('La sesión del formulario expiró. Recarga la página.');
+        }
+
+        $formContext = is_string($formToken)
+            ? ($_SESSION['maintenance_order_forms'][$formToken] ?? null)
+            : null;
+        if (!is_array($formContext) || ($formContext['expires_at'] ?? 0) < time()) {
+            http_response_code(410);
+            exit('El formulario expiró. Recarga la página.');
+        }
+
+        $modulo = rtpNormalizeModuleId($formContext['modulo'] ?? '');
+        if ($modulo === null || !rtpUserCanAccessModule($modulo)) {
+            http_response_code(403);
+            exit('No tienes permiso para guardar órdenes en ese módulo.');
+        }
+
+        $esEdicionOrden = ($formContext['is_edit'] ?? false) === true;
+        try {
+            $contextoActualUnidad = rtpGetRepairOrderUnitContext(
+                (string) $formContext['economico'],
+                $modulo,
+                $esEdicionOrden
+            );
+        } catch (PDOException $e) {
+            error_log('Error al revalidar la unidad antes de guardar una orden: ' . $e->getMessage());
+            http_response_code(503);
+            exit('No se pudieron validar los datos actuales de la unidad. Intenta de nuevo más tarde.');
+        } catch (RuntimeException $e) {
+            error_log('Error al revalidar la unidad antes de guardar una orden: ' . $e->getMessage());
+            http_response_code(503);
+            exit('No se pudieron validar los datos actuales de la unidad. Intenta de nuevo más tarde.');
+        }
+        if ($contextoActualUnidad === null
+            || $contextoActualUnidad['modelo'] !== $formContext['modelo']) {
+            http_response_code(409);
+            exit('Los datos de la unidad cambiaron o ya no está disponible. Vuelve a abrir la orden.');
+        }
+
+        $fechaAlta = $_POST['fecha_alta'] ?? '';
+        $fechaAltaObj = is_string($fechaAlta)
+            ? DateTimeImmutable::createFromFormat('!Y-m-d', $fechaAlta)
+            : false;
+        $fechaHoyMexico = (new DateTimeImmutable('today', new DateTimeZone('America/Mexico_City')))->format('Y-m-d');
+        if ($fechaAltaObj === false
+            || $fechaAltaObj->format('Y-m-d') !== $fechaAlta
+            || $fechaAlta < $fechaHoyMexico) {
+            http_response_code(400);
+            exit('La fecha de alta debe ser hoy o una fecha posterior válida.');
+        }
+
+        $selectionIds = $_POST['mantenimiento_selecciones'] ?? [];
+        if (!is_array($selectionIds)) {
+            http_response_code(400);
+            exit('La selección de mantenimiento es inválida.');
+        }
+
+        try {
+            $selectedParts = rtpResolveMaintenanceSelections(
+                (string) $formContext['modelo'],
+                $selectionIds,
+                (string) $formContext['economico']
+            );
+        } catch (InvalidArgumentException $e) {
+            http_response_code(400);
+            exit($e->getMessage());
+        }
+
+        $kmOdo = normalizarKilometrajePHP($contextoActualUnidad['km_odo']);
+        $kmMant = normalizarKilometrajePHP($contextoActualUnidad['km_mant']);
+        $datosMantenimientoDisponibles = $kmOdo !== null && $kmMant !== null && $kmOdo >= $kmMant;
+        $kmAcum = $datosMantenimientoDisponibles ? round($kmOdo - $kmMant, 2) : null;
+        $semaforoInfo = calcularSemaforoMantenimientoPHP(
+            $kmAcum,
+            (string) $contextoActualUnidad['modelo'],
+            $datosMantenimientoDisponibles
+        );
+        $letrasProgramadasActuales = $semaforoInfo['disponible'] && $semaforoInfo['metaKm'] !== null
+            ? obtenerCombinacionServiciosPHP(
+                $semaforoInfo['metaKm'],
+                (string) $contextoActualUnidad['modelo']
+            )['letras']
+            : [];
+        $authorizedBy = [];
+        foreach ($selectedParts as $part) {
+            $letter = $part['letra'];
+            if (in_array($letter, $letrasProgramadasActuales, true)) {
+                continue;
+            }
+            $authorizedUsername = $formContext['authorized_letters'][$letter] ?? null;
+            if (!is_string($authorizedUsername) || $authorizedUsername === '') {
+                http_response_code(403);
+                exit('Se requiere autorización administrativa para las letras no programadas.');
+            }
+            $authorizedBy[$letter] = $authorizedUsername;
+        }
+
+        $modelo = (string) $contextoActualUnidad['modelo'];
+        $nuevaOrden = [
+            'economico' => (string) $contextoActualUnidad['economico'],
+            'modulo' => $modulo,
+            'modelo' => $modelo,
+            'tipo_servicio' => $semaforoInfo['servicioTexto'],
+            'color' => $semaforoInfo['color'],
+            'fecha_alta' => $fechaAlta,
+            'fecha_odo' => (string) $contextoActualUnidad['fecha_odo'],
+            'km_odo' => $kmOdo,
+            'pv_km_cve' => $contextoActualUnidad['pv_km_cve'],
+            'fecha_mant' => (string) $contextoActualUnidad['fecha_mant'],
+            'km_mant' => $kmMant,
+            'mantenimiento_cve' => $contextoActualUnidad['mantenimiento_cve'],
+            'km_acum' => $kmAcum,
+            'dias' => (string) $contextoActualUnidad['dias'],
+            'registrado_por' => (string) ($_SESSION['username'] ?? ''),
+        ];
+
+        $_SESSION['filtro_modulo_ordenes'] = $modulo;
+        try {
+            rtpEnsureMaintenanceHistoryTable();
+            $pdoStaging->beginTransaction();
+            if ($esEdicionOrden) {
+                $ordenIdentity = $formContext['order_identity'] ?? null;
+                if (!is_array($ordenIdentity)) {
+                    throw new InvalidArgumentException('No se encontró la identidad de la orden que se desea editar.');
+                }
+                rtpUpdateRepairOrder($nuevaOrden, $ordenIdentity);
+                $ordenGuardada = $ordenIdentity;
+            } else {
+                $ordenGuardada = rtpSaveRepairOrder($nuevaOrden);
+            }
+            rtpSaveMaintenanceSelectionHistory(
+                $nuevaOrden,
+                $selectedParts,
+                $letrasProgramadasActuales,
+                $authorizedBy,
+                $ordenGuardada
+            );
+            $pdoStaging->commit();
+        } catch (DomainException $e) {
+            if ($pdoStaging instanceof PDO && $pdoStaging->inTransaction()) {
+                $pdoStaging->rollBack();
+            }
+            http_response_code(409);
+            exit($esEdicionOrden
+                ? 'La orden ya no está disponible para edición. Actualiza el listado e inténtalo de nuevo.'
+                : 'La unidad ya tiene una orden de reparación abierta. Actualiza el listado e inténtalo de nuevo.');
+        } catch (PDOException $e) {
+            if ($pdoStaging instanceof PDO && $pdoStaging->inTransaction()) {
+                $pdoStaging->rollBack();
+            }
+            error_log('Error al guardar la orden de reparación y su historial: ' . $e->getMessage());
+            http_response_code(500);
+            exit('No se pudo guardar la orden ni su historial. Intenta de nuevo o contacta al administrador.');
+        } catch (RuntimeException $e) {
+            if ($pdoStaging instanceof PDO && $pdoStaging->inTransaction()) {
+                $pdoStaging->rollBack();
+            }
+            error_log('Error al guardar la orden de reparación y su historial: ' . $e->getMessage());
+            http_response_code(503);
+            exit('No se pudo guardar la orden ni su historial. Intenta de nuevo o contacta al administrador.');
+        } catch (InvalidArgumentException $e) {
+            if ($pdoStaging instanceof PDO && $pdoStaging->inTransaction()) {
+                $pdoStaging->rollBack();
+            }
+            http_response_code(400);
+            exit($e->getMessage());
+        }
+
+        unset($_SESSION['maintenance_order_forms'][$formToken]);
+        $_SESSION['flash_message'] = $esEdicionOrden
+            ? '✅ La orden de reparación y su historial se actualizaron correctamente.'
+            : '✅ La orden de reparación y su historial se guardaron correctamente.';
+        $_SESSION['flash_type'] = 'success';
+        header('Location: /ordenes-reparacion');
         exit;
 
     case '/eliminar-orden':
