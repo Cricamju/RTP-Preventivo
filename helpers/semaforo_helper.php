@@ -103,8 +103,8 @@ function obtenerCatalogoLegacyPHP(): array
         ],
         [
             'id' => 'masa',
-            'alias' => ['g12r', 'masa'],
-            'requiereUno' => ['masa', 'g12r'],
+            'alias' => ['g12r'],
+            'requiere' => ['masa'],
             'manual' => 'MASA.pdf',
             'servicios' => ['A' => 12000, 'B' => 24000, 'C' => 36000, 'D' => 48000, 'E' => 60000, 'F' => 72000, 'G' => 96000, 'H' => 120000, 'I' => 240000, 'J' => 480000],
         ],
@@ -245,7 +245,7 @@ function obtenerCombinacionServiciosPHP($kmAcum, $modelo, ?PDO $pdo = null, $pvE
     $perfil = obtenerPerfilMantenimientoPHP($modelo, $pdo, $pvEco);
     $kilometraje = normalizarKilometrajePHP($kmAcum);
     if ($perfil === null || empty($perfil['servicios']) || $kilometraje === null) {
-        return ['letras' => [], 'proximoKm' => null, 'servicioTexto' => 'No disponible'];
+        return ['letras' => [], 'proximoKm' => null, 'servicioTexto' => 'Datos no disponibles o sin registrar'];
     }
 
     $km = max(0, (int) round($kilometraje));
@@ -273,8 +273,8 @@ function calcularSemaforoMantenimientoPHP($kmAcum, $modelo, bool $datosDisponibl
         return [
             'disponible' => false,
             'color' => 'gris',
-            'texto' => 'No disponible',
-            'servicioTexto' => 'No disponible',
+            'texto' => 'Datos no disponibles o sin registrar',
+            'servicioTexto' => 'Datos no disponibles o sin registrar',
             'metaKm' => null,
             'numLetras' => 0,
             'prioridad' => 99,
