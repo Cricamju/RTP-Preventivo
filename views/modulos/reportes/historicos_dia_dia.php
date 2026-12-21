@@ -33,6 +33,7 @@ if (isset($pdoStaging)) {
             WHERE p.pv_estatus = 1
               AND p.pv_cve_tipo_unidad >= 2100
               AND p.pv_modulo BETWEEN 1 AND 7
+              AND p.activo = TRUE
             ORDER BY p.pv_modulo, p.pv_eco
         ),
         lecturas_al_corte AS (
