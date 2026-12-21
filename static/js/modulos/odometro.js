@@ -471,6 +471,20 @@ function filterTable(resetPage = true) {
 
 document.addEventListener('DOMContentLoaded', () => {
     const selectModule = document.getElementById('module-filter-select');
+    const params = new URLSearchParams(window.location.search);
+    const returnedEconomico = params.get('orden_eliminada');
+
+    if (returnedEconomico) {
+        const enReparacion = obtenerUnidadesEnReparacion()
+            .filter(economico => String(economico) !== returnedEconomico);
+        localStorage.setItem('rtp_unidades_en_reparacion', JSON.stringify(enReparacion));
+
+        const filtroEconomico = document.querySelector('#odometro-table .column-filter[data-col="economico"]');
+        if (filtroEconomico) filtroEconomico.value = returnedEconomico;
+
+        window.history.replaceState(null, '', window.location.pathname);
+    }
+
     if (selectModule && selectModule.value) filterTable();
 });
 

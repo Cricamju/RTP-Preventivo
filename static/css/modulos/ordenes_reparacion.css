@@ -70,6 +70,11 @@
     table-layout: fixed !important;
 }
 
+#tabla-ordenes tbody > tr:not(.table-end-filler) > td {
+    padding-top: 4px;
+    padding-bottom: 4px;
+}
+
 #tabla-ordenes .column-filter {
     padding: 3px 4px;
     font-size: 0.66rem;
@@ -114,6 +119,20 @@
 #tabla-ordenes .semaforo-badge-cell {
     padding: 3px 6px;
     font-size: 0.7rem;
+}
+
+#tabla-ordenes .order-maintenance-type-cell {
+    white-space: normal;
+}
+
+#tabla-ordenes .order-maintenance-type-badge {
+    display: inline-block;
+    max-width: 100%;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    line-height: 1.15;
+    text-overflow: clip;
+    white-space: normal;
 }
 
 #tabla-ordenes thead tr.header-row-1 .order-km-accumulated-heading {

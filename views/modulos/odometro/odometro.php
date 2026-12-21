@@ -3,6 +3,10 @@
 $user_modulo = isset($_SESSION['modulo_usuario']) ? trim($_SESSION['modulo_usuario']) : ''; 
 $modulo_asignado = rtpNormalizeModuleId($user_modulo);
 $puede_seleccionar_modulo = rtpCanSelectAnyModule();
+$modulo_solicitado = rtpNormalizeModuleId($_GET['modulo'] ?? '');
+$modulo_inicial = $puede_seleccionar_modulo
+    ? ($modulo_solicitado ?? $modulo_asignado)
+    : $modulo_asignado;
 $rtpTableEnablePin = true;
 ?>
 <?php include __DIR__ . '/../../components/table/styles.php'; ?>
@@ -26,7 +30,7 @@ $rtpTableEnablePin = true;
                     foreach ($modulosOpciones as $numeroModulo):
                     $opcionModulo = str_pad((string) $numeroModulo, 2, '0', STR_PAD_LEFT);
                 ?>
-                    <option value="<?= $opcionModulo ?>" <?= ($modulo_asignado === $opcionModulo) ? 'selected' : '' ?>>Módulo <?= $opcionModulo ?></option>
+                    <option value="<?= $opcionModulo ?>" <?= ($modulo_inicial === $opcionModulo) ? 'selected' : '' ?>>Módulo <?= $opcionModulo ?></option>
                 <?php endforeach; ?>
             </select>
         </div>
@@ -45,7 +49,7 @@ $rtpTableEnablePin = true;
 
 <!-- TARJETA Y TABLA -->
 <div class="management-card odometro-card master-card" data-selection-scope="<?php echo htmlspecialchars((string) ($_SESSION['username'] ?? 'default'), ENT_QUOTES, 'UTF-8'); ?>">
-    <div id="odometro-empty-state" class="module-empty-card" <?php echo $modulo_asignado !== null ? 'hidden' : ''; ?>>
+    <div id="odometro-empty-state" class="module-empty-card" <?php echo $modulo_inicial !== null ? 'hidden' : ''; ?>>
         <div class="empty-icon">📌</div>
         <h3>Seleccione un módulo</h3>
         <p>Por favor, seleccione un Módulo en la barra superior para consultar el parque vehicular.</p>
@@ -114,4 +118,4 @@ $rtpTableEnablePin = true;
 <?php include __DIR__ . '/../../components/table/comparison_fab.php'; ?>
 
 <?php include __DIR__ . '/../../components/table/scripts.php'; ?>
-<script src="/static/js/modulos/odometro.js?v=66.0"></script>
+<script src="/static/js/modulos/odometro.js?v=67.0"></script>

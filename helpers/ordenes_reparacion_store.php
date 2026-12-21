@@ -261,7 +261,37 @@ function rtpSaveRepairOrder(array $order): array
     ];
 }
 
-function rtpDeleteRepairOrder(string $economico, string $modulo): void {}
+function rtpDeleteRepairOrder(string $economico, string $modulo): void
+{
+    global $pdoStaging;
+
+    if (!($pdoStaging instanceof PDO)) {
+        throw new RuntimeException('No hay conexión con la base operativa para eliminar la orden.');
+    }
+    if (!ctype_digit($economico) || !ctype_digit($modulo) || (int) $modulo < 1 || (int) $modulo > 7) {
+        throw new InvalidArgumentException('Los datos de la orden no son válidos para eliminarla.');
+    }
+
+    $statement = $pdoStaging->prepare("
+        UPDATE public.mantenimiento_orden_reparacion
+        SET orden_reparacion_status = 0
+        WHERE srv = :srv
+          AND mod_clave = :modulo
+          AND pv_eco = :economico
+          AND orden_reparacion_fecha_sale_taller IS NULL
+          AND orden_reparacion_status IN (1, 2)
+        RETURNING orden_reparacion_cve
+    ");
+    $statement->execute([
+        ':srv' => (int) $modulo,
+        ':modulo' => (int) $modulo,
+        ':economico' => (int) $economico,
+    ]);
+
+    if ($statement->fetchColumn() === false) {
+        throw new DomainException('La orden ya no está abierta o no existe para esta unidad.');
+    }
+}
 
 function rtpGetRepairOrderUnitContext(string $economico, string $modulo, bool $allowOpenOrder = false): ?array
 {
