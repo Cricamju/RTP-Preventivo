@@ -1,3 +1,5 @@
-#tabla-historicos-dia-dia {
-    min-width: 700px !important;
+@media (min-width: 769px) {
+    #tabla-historicos-dia-dia {
+        min-width: 700px !important;
+    }
 }

@@ -16,7 +16,7 @@ if ($codigo == 503) $emoji = '🛠️';
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Error <?= htmlspecialchars($codigo) ?> | RTP-Preventivo</title>
     <link rel="icon" href="/static/img/logos/main_logo.png" type="image/png">
-    <link rel="stylesheet" href="/static/css/base/base_public.css">
+    <link rel="stylesheet" href="/static/css/base/base_public.css?v=2.1">
     <link rel="stylesheet" href="/static/css/error/error.css">
 </head>
 <body class="theme-consulta">

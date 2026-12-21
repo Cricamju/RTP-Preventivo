@@ -7,62 +7,70 @@ function obtenerCatalogoMantenimientoPHP(): array
         [
             'id' => 'biarticulado',
             'alias' => ['biarticulado'],
+            'requiere' => ['volvo'],
             'manual' => 'biarticulado.pdf',
             'servicios' => ['A' => 5000, 'B' => 10000, 'C' => 20000, 'D' => 30000, 'E' => 60000, 'F' => 90000, 'G' => 120000, 'H' => 180000, 'I' => 240000, 'J' => 480000],
         ],
         [
             'id' => 'articulado',
             'alias' => ['articulado'],
+            'requiere' => ['volvo'],
             'manual' => 'articulado.pdf',
-            'servicios' => ['A' => 15000, 'B' => 30000, 'C' => 45000, 'D' => 60000, 'E' => 90000, 'F' => 120000, 'G' => 180000, 'H' => 240000, 'I' => 480000],
+            'servicios' => ['A' => 15000, 'B' => 30000, 'C' => 45000, 'D' => 60000, 'E' => 120000, 'F' => 180000, 'G' => 240000, 'H' => 480000],
         ],
         [
             'id' => 'yutong',
-            'alias' => ['yutong'],
+            'alias' => ['zk6990hgq'],
+            'requiere' => ['yutong'],
             'manual' => 'yutong_2.pdf',
             'servicios' => ['A' => 15000, 'B' => 30000, 'C' => 45000, 'D' => 60000, 'E' => 90000, 'F' => 120000, 'G' => 240000, 'H' => 480000],
         ],
         [
             'id' => 'dina',
-            'alias' => ['dina'],
+            'alias' => ['linner 12', 'linner12'],
+            'requiere' => ['dina'],
             'manual' => 'Dina.pdf',
             'servicios' => ['A' => 15000, 'B' => 30000, 'C' => 45000, 'D' => 60000, 'E' => 90000, 'F' => 120000, 'G' => 240000, 'H' => 480000],
         ],
         [
             'id' => 'masa',
-            'alias' => ['masa'],
+            'alias' => ['g12r'],
+            'requiere' => ['masa'],
             'manual' => 'MASA.pdf',
             'servicios' => ['A' => 12000, 'B' => 24000, 'C' => 36000, 'D' => 48000, 'E' => 60000, 'F' => 72000, 'G' => 96000, 'H' => 120000, 'I' => 240000, 'J' => 480000],
         ],
         [
             'id' => 'cosmopolitan',
             'alias' => ['cosmopolitan'],
+            'requiereUno' => ['ayco', 'mercedes'],
             'manual' => 'Cosmopolitan.pdf',
             'servicios' => ['A' => 10000, 'B' => 20000, 'C' => 30000, 'D' => 60000, 'E' => 90000, 'F' => 120000, 'G' => 240000, 'H' => 480000],
         ],
         [
             'id' => 'mercedes_torino',
-            'alias' => ['torino'],
-            'requiereUno' => ['mercedes', 'mb'],
+            'alias' => ['2002', '2004', '2006', '2009'],
+            'requiere' => ['torino'],
+            'requiereUno' => ['mercedes', 'benz', 'mb'],
             'manual' => 'MB_TORINO.pdf',
             'servicios' => ['A' => 5000, 'B' => 10000, 'C' => 15000, 'D' => 20000, 'E' => 30000, 'F' => 60000, 'G' => 120000, 'H' => 180000, 'I' => 240000, 'J' => 480000],
         ],
         [
             'id' => 'volvo_torino',
-            'alias' => ['torino'],
-            'excluye' => ['mercedes', 'mb'],
+            'alias' => ['2020'],
+            'requiere' => ['volvo', 'torino', 'marcopolo'],
             'manual' => 'torino_volvo.pdf',
             'servicios' => ['A' => 5000, 'B' => 15000, 'C' => 20000, 'D' => 30000, 'E' => 45000, 'F' => 60000, 'G' => 120000, 'H' => 240000, 'I' => 480000],
         ],
         [
             'id' => 'procity',
             'alias' => ['procity'],
-            'manual' => 'procity2016.pdf',
-            'servicios' => ['A' => 5000, 'B' => 15000, 'C' => 20000, 'D' => 30000, 'E' => 45000, 'F' => 60000, 'G' => 120000, 'H' => 240000, 'I' => 480000],
+            'manual' => null,
+            'servicios' => [],
         ],
         [
             'id' => 'access',
-            'alias' => ['access', 'acces'],
+            'alias' => ['access 2020', 'acces 2020'],
+            'requiere' => ['volvo', 'caio'],
             'manual' => 'Acces2020.pdf',
             'servicios' => ['A' => 5000, 'B' => 15000, 'C' => 20000, 'D' => 30000, 'E' => 45000, 'F' => 60000, 'G' => 120000, 'H' => 240000, 'I' => 480000],
         ],
@@ -143,8 +151,8 @@ function obtenerCombinacionServiciosPHP($kmAcum, $modelo): array
 {
     $perfil = obtenerPerfilMantenimientoPHP($modelo);
     $kilometraje = normalizarKilometrajePHP($kmAcum);
-    if ($perfil === null || $kilometraje === null) {
-        return ['letras' => [], 'proximoKm' => null, 'servicioTexto' => 'No disponible'];
+    if ($perfil === null || empty($perfil['servicios']) || $kilometraje === null) {
+        return ['letras' => [], 'proximoKm' => null, 'servicioTexto' => 'Datos no disponibles o sin registrar'];
     }
 
     $km = max(0, (int) round($kilometraje));
@@ -166,12 +174,12 @@ function calcularSemaforoMantenimientoPHP($kmAcum, $modelo, bool $datosDisponibl
 {
     $perfil = obtenerPerfilMantenimientoPHP($modelo);
     $kilometraje = normalizarKilometrajePHP($kmAcum);
-    if ($perfil === null || !$datosDisponibles || $kilometraje === null || $kilometraje < 0) {
+    if ($perfil === null || empty($perfil['servicios']) || !$datosDisponibles || $kilometraje === null || $kilometraje < 0) {
         return [
             'disponible' => false,
             'color' => 'gris',
-            'texto' => 'No disponible',
-            'servicioTexto' => 'No disponible',
+            'texto' => 'Datos no disponibles o sin registrar',
+            'servicioTexto' => 'Datos no disponibles o sin registrar',
             'metaKm' => null,
             'numLetras' => 0,
             'prioridad' => 99,
@@ -180,27 +188,14 @@ function calcularSemaforoMantenimientoPHP($kmAcum, $modelo, bool $datosDisponibl
 
     $km = $kilometraje;
     $intervaloBase = min($perfil['servicios']);
-    $ultimoHito = (int) floor($km / $intervaloBase) * $intervaloBase;
     $tolerancia = 500;
+    $ultimoHito = (int) floor($km / $intervaloBase) * $intervaloBase;
+    $siguienteHito = $ultimoHito + $intervaloBase;
 
-    if ($ultimoHito > 0) {
-        $metaKm = $ultimoHito;
+    if ($ultimoHito === 0) {
+        $metaKm = $siguienteHito;
         $servInfo = obtenerCombinacionServiciosPHP($metaKm, $modelo);
-        $distanciaDesdeHito = $km - $metaKm;
-
-        if ($distanciaDesdeHito <= $tolerancia) {
-            $color = 'amarillo';
-            $estado = 'Próximo';
-            $prioridad = 2;
-        } else {
-            $color = 'rojo';
-            $estado = 'Vencido';
-            $prioridad = 1;
-        }
-    } else {
-        $metaKm = $intervaloBase;
-        $servInfo = obtenerCombinacionServiciosPHP($metaKm, $modelo);
-        if ($metaKm - $km <= 1000) {
+        if ($metaKm - $km <= $tolerancia) {
             $color = 'amarillo';
             $estado = 'Próximo';
             $prioridad = 2;
@@ -208,6 +203,24 @@ function calcularSemaforoMantenimientoPHP($kmAcum, $modelo, bool $datosDisponibl
             $color = 'verde';
             $estado = 'Seguro';
             $prioridad = 3;
+        }
+    } elseif ($siguienteHito - $km <= $tolerancia) {
+        $metaKm = $siguienteHito;
+        $servInfo = obtenerCombinacionServiciosPHP($metaKm, $modelo);
+        $color = 'amarillo';
+        $estado = 'Próximo';
+        $prioridad = 2;
+    } else {
+        $metaKm = $ultimoHito;
+        $servInfo = obtenerCombinacionServiciosPHP($metaKm, $modelo);
+        if ($km - $metaKm <= $tolerancia) {
+            $color = 'amarillo';
+            $estado = 'Próximo';
+            $prioridad = 2;
+        } else {
+            $color = 'rojo';
+            $estado = 'Vencido';
+            $prioridad = 1;
         }
     }
 

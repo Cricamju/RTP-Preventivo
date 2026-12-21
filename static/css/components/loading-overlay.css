@@ -1,0 +1,68 @@
+.rtp-loading-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: rgba(5, 10, 7, 0.62);
+    opacity: 1;
+    transition: opacity 0.2s ease;
+}
+
+.rtp-loading-overlay[hidden] {
+    display: none;
+}
+
+.rtp-loading-card {
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+    min-width: 220px;
+    padding: 24px 32px;
+    border: 1px solid rgba(16, 185, 129, 0.42);
+    border-radius: 16px;
+    background: var(--glass-bg, rgba(20, 25, 20, 0.96));
+    color: var(--text-light, #f8fafc);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.4);
+    text-align: center;
+}
+
+.rtp-loading-icon {
+    font-size: 2rem;
+    animation: rtp-loading-bounce 0.9s ease-in-out infinite alternate;
+}
+
+.rtp-loading-spinner {
+    width: 30px;
+    height: 30px;
+    border: 3px solid rgba(156, 163, 175, 0.32);
+    border-top-color: var(--rtp-green, #009345);
+    border-radius: 50%;
+    animation: rtp-loading-spin 0.8s linear infinite;
+}
+
+.rtp-loading-message {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 700;
+}
+
+@keyframes rtp-loading-spin {
+    to { transform: rotate(360deg); }
+}
+
+@keyframes rtp-loading-bounce {
+    to { transform: translateY(-4px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .rtp-loading-icon,
+    .rtp-loading-spinner {
+        animation: none;
+    }
+
+    .rtp-loading-overlay {
+        transition: none;
+    }
+}

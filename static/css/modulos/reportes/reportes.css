@@ -4,6 +4,10 @@
     gap: 10px;
 }
 
+.report-filter-row[hidden] {
+    display: none !important;
+}
+
 .btn-export {
     border: none;
     border-radius: 8px;
@@ -16,6 +20,7 @@
 
 .btn-export.excel { background-color: #16a34a; }
 .btn-export.pdf { background-color: #dc2626; }
+.btn-export.report-filter-toggle { background-color: #475569; }
 
 .report-filter-row {
     display: flex;
@@ -125,8 +130,114 @@ body.light-theme .report-filter-button:not(.primary) {
 }
 
 @media (max-width: 768px) {
+    .report-module-header {
+        position: sticky;
+        overflow: visible;
+    }
+
+    .report-module-header .header-content-inline {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: stretch;
+        gap: 10px;
+    }
+
+    .report-module-header .inline-title {
+        grid-column: 1 / -1;
+    }
+
+    .report-module-header .inline-title h2 {
+        white-space: normal;
+        line-height: 1.2;
+    }
+
+    .report-module-header .module-selector-box {
+        grid-column: 1 / -1;
+        width: 100%;
+        min-width: 0;
+        justify-content: space-between;
+    }
+
+    .report-module-header .module-select-input {
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+
+    .report-module-header .inline-controls {
+        grid-column: 1 / -1;
+        width: 100%;
+        min-width: 0;
+        justify-content: stretch;
+        gap: 8px;
+    }
+
+    .report-module-header .inline-controls .btn-export {
+        flex: 1 1 0;
+        min-width: 0;
+        min-height: 44px;
+        padding: 8px;
+        white-space: nowrap;
+    }
+
+    .report-filter-row {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: stretch;
+        gap: 10px;
+    }
+
+    .report-filter-row:not([hidden]) {
+        position: absolute;
+        top: 100%;
+        right: 0;
+        left: 0;
+        z-index: 1;
+        max-height: calc(100dvh - 240px);
+        margin: 4px 0 0;
+        padding: 12px;
+        overflow-y: auto;
+        border: 1px solid rgba(148, 163, 184, 0.3);
+        border-radius: 12px;
+        background: rgba(18, 24, 20, 1);
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+        -webkit-overflow-scrolling: touch;
+    }
+
+    body.light-theme .report-filter-row:not([hidden]) {
+        background: rgba(255, 255, 255, 1);
+    }
+
     .report-filter-field,
     .report-economic-filter {
-        flex: 1 1 145px;
+        min-width: 0;
+        flex: none;
+    }
+
+    .report-economic-filter,
+    .report-filter-actions {
+        grid-column: 1 / -1;
+    }
+
+    .report-filter-field input,
+    .report-filter-field select,
+    .report-filter-button {
+        min-height: 44px;
+    }
+
+    .report-filter-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: 100%;
+    }
+
+    .report-filter-button {
+        padding-inline: 8px;
+    }
+
+    #tabla-historicos-dia-dia,
+    #tabla-historicos-km-prev,
+    #tabla-servicios-preventivos {
+        width: auto !important;
+        min-width: 100% !important;
     }
 }

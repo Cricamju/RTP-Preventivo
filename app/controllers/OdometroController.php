@@ -16,6 +16,16 @@ class OdometroController {
 
         header('Content-Type: application/json; charset=utf-8');
 
+        if (!($this->pdo instanceof PDO)) {
+            http_response_code(503);
+            echo json_encode([
+                "status" => "error",
+                "codigo" => "database_unavailable",
+                "mensaje" => "No hay conexión con la base de datos"
+            ]);
+            exit;
+        }
+
         $moduloSeleccionado = $_GET['modulo'] ?? null;
 
         if (!$moduloSeleccionado) {
@@ -182,9 +192,19 @@ class OdometroController {
             exit;
 
         } catch (Exception $e) {
-            http_response_code(500);
+            $codigoSql = $e instanceof PDOException
+                ? (string) ($e->errorInfo[0] ?? $e->getCode())
+                : (string) $e->getCode();
+            $conexionNoDisponible = $e instanceof PDOException
+                && (
+                    str_starts_with($codigoSql, '08')
+                    || in_array($codigoSql, ['57P01', '57P02', '57P03'], true)
+                );
+
+            http_response_code($conexionNoDisponible ? 503 : 500);
             echo json_encode([
                 "status" => "error",
+                "codigo" => $conexionNoDisponible ? "database_unavailable" : "query_failed",
                 "mensaje" => "Error al consultar odómetros",
                 "detalle" => $e->getMessage()
             ]);

@@ -1,3 +1,5 @@
-#tabla-historicos-km-prev {
-    min-width: 1250px !important;
+@media (min-width: 769px) {
+    #tabla-historicos-km-prev {
+        min-width: 1250px !important;
+    }
 }

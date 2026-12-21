@@ -92,8 +92,13 @@ body.table-module-active.show-footer main.content-area {
 
 @media (max-width: 768px) {
     body.table-module-active footer.glass-panel {
+        display: none !important;
         left: 0;
         width: 100%;
+    }
+
+    body.table-module-active.show-footer main.content-area {
+        padding-bottom: 84px !important;
     }
 }
 

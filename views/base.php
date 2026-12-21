@@ -60,15 +60,27 @@ $isReportesRoute = str_starts_with($requestPath, '/reportes');
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= htmlspecialchars($page_title ?? 'Intranet') ?> | RTP-Preventivo</title>
+    <meta name="theme-color" content="#009345">
+    <link rel="manifest" href="/manifest.json">
+    <script>
+        (() => {
+            const mode = localStorage.getItem('rtp-theme-mode') || 'auto';
+            const light = mode === 'auto'
+                ? (new Date().getHours() >= 7 && new Date().getHours() < 19)
+                : localStorage.getItem('rtp-theme') === 'light';
+            if (light) document.documentElement.dataset.initialTheme = 'light';
+        })();
+    </script>
     <link rel="icon" href="/static/img/logos/main_logo.png" type="image/png">
     
-    <link rel="stylesheet" href="/static/css/base/base_private.css?v=9.0">
-    <link rel="stylesheet" href="/static/css/components/accessibility.css">
+    <link rel="stylesheet" href="/static/css/base/base_private.css?v=25.0">
+    <link rel="stylesheet" href="/static/css/components/accessibility.css?v=2.0">
+    <link rel="stylesheet" href="/static/css/components/loading-overlay.css?v=1.0">
 
     <?php if (!empty($currentModuleCss)): ?>
-        <link rel="stylesheet" href="<?= $currentModuleCss ?>?v=14.0">
+        <link rel="stylesheet" href="<?= $currentModuleCss ?>?v=22.0">
     <?php endif; ?>
-    <link rel="stylesheet" href="/static/css/components/module-topbar.css?v=1.1">
+    <link rel="stylesheet" href="/static/css/components/module-topbar.css?v=1.5">
 
     <script>
         window.RTP_MODULE_CONTEXT = <?= json_encode(rtpModuleContext(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
@@ -79,13 +91,18 @@ $isReportesRoute = str_starts_with($requestPath, '/reportes');
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
 </head>
 <body class="theme-<?= strtolower($role) ?>">
+    <script>
+        if (document.documentElement.dataset.initialTheme === 'light') {
+            document.body.classList.add('light-theme');
+        }
+    </script>
 
     <div class="overlay"></div>
 
     <header>
         <a href="/" class="header-left" style="text-decoration: none; cursor: pointer;">
             <img src="/static/img/logos/logo-rtp.png" alt="Logo Oficial RTP" class="header-logo">
-            <h1>SISTEMA DE MANTENIMIENTO RTP</h1>
+            <h1>Mantenimiento <br class="mobile-title-break">Preventivo</h1>
         </a>
         
         <!-- 🟢 CONTENEDOR DERECHO CON MAYOR ESPACIADO -->
@@ -181,9 +198,13 @@ $isReportesRoute = str_starts_with($requestPath, '/reportes');
     @include __DIR__ . '/components/footer.php';
     @include __DIR__ . '/components/fab.php';
     @include __DIR__ . '/components/toast.php';
+    include __DIR__ . '/components/loading_overlay.php';
     ?>
-    <script src="/static/js/components/sidebar.js"></script>
-    <script src="/static/js/components/theme.js"></script>
-    <script src="/static/js/components/cache-control.js"></script>    
+    <script src="/static/js/components/loading-overlay.js?v=1.1"></script>
+    <script src="/static/js/components/sidebar.js?v=2.1"></script>
+    <script src="/static/js/components/module-actions.js?v=1.0"></script>
+    <script src="/static/js/components/theme.js?v=2.1"></script>
+    <script src="/static/js/components/cache-control.js?v=1.1"></script>
+    <script src="/static/js/components/service-worker-registration.js?v=1.0"></script>
 </body>
 </html>

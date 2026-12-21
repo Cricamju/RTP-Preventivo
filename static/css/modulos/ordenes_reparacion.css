@@ -28,8 +28,13 @@
 }
 
 .master-card .btn-action-icon {
-    display: inline-block;
-    padding: 4px 8px;
+    display: inline-flex;
+    width: 35px;
+    height: 35px;
+    box-sizing: border-box;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
     border: 1px solid var(--rtp-green);
     border-radius: 6px;
     background: rgba(0, 147, 69, 0.15);
@@ -38,6 +43,82 @@
     text-decoration: none;
     cursor: pointer;
     transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+
+.master-table-wrapper #tabla-ordenes .order-action-cell {
+    text-align: center;
+    white-space: nowrap;
+}
+
+.order-actions-stack {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+}
+
+.order-maintenance-toggle-heading {
+    font-size: 0.62rem !important;
+    line-height: 1.1;
+    white-space: normal !important;
+}
+
+#tabla-ordenes {
+    width: 100% !important;
+    min-width: 100% !important;
+    table-layout: fixed !important;
+}
+
+#tabla-ordenes .column-filter {
+    padding: 3px 4px;
+    font-size: 0.66rem;
+}
+
+#tabla-ordenes .order-numeric-cell,
+#tabla-ordenes .order-economico-cell {
+    white-space: nowrap;
+    padding-right: 4px;
+    padding-left: 4px;
+    font-size: 0.72rem;
+}
+
+#tabla-ordenes .td-modulo {
+    padding-right: 3px;
+    padding-left: 3px;
+    font-size: 0.68rem;
+    white-space: nowrap;
+}
+
+#tabla-ordenes .order-date-cell {
+    white-space: nowrap;
+    padding-right: 4px;
+    padding-left: 4px;
+    font-size: 0.72rem;
+}
+
+#tabla-ordenes .order-action-cell {
+    padding-right: 4px;
+    padding-left: 4px;
+}
+
+#tabla-ordenes .btn-action-icon {
+    width: 30px;
+    height: 30px;
+}
+
+#tabla-ordenes .order-actions-stack {
+    gap: 2px;
+}
+
+#tabla-ordenes .semaforo-badge-cell {
+    padding: 3px 6px;
+    font-size: 0.7rem;
+}
+
+#tabla-ordenes thead tr.header-row-1 .order-km-accumulated-heading {
+    line-height: 1.15;
+    white-space: normal !important;
 }
 
 .master-card .btn-action-icon:hover {
@@ -58,12 +139,14 @@
 }
 
 .master-table-wrapper #tabla-ordenes {
-    width: max(100%, 1450px) !important;
-    min-width: 1450px !important;
+    width: 100% !important;
+    min-width: 100% !important;
+    table-layout: fixed !important;
 }
 
 .semaforo-badge-cell {
     display: inline-block;
+    box-sizing: border-box;
     max-width: 100%;
     padding: 4px 8px;
     overflow: hidden;
@@ -120,15 +203,56 @@ body.light-theme .ordenes-module-header #search-input:focus {
 }
 
 @media (max-width: 768px) {
+    .ordenes-module-header .header-content-inline {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        align-items: stretch;
+        gap: 10px;
+    }
+
     .ordenes-module-header .inline-title {
-        flex-basis: 100%;
+        min-width: 0;
     }
 
     .ordenes-module-header .inline-title h2 {
         white-space: normal;
+        line-height: 1.2;
     }
 
+    .ordenes-module-header .module-selector-box,
     .ordenes-module-header .inline-search {
-        flex: 1 1 220px;
+        width: 100%;
+        min-width: 0;
+        max-width: none;
+    }
+
+    .ordenes-module-header .module-select-input,
+    .ordenes-module-header #search-input {
+        min-height: 44px;
+        box-sizing: border-box;
+    }
+
+    .ordenes-module-header .module-select-input {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .master-table-wrapper #tabla-ordenes {
+        width: 100% !important;
+        min-width: 100% !important;
+        table-layout: fixed !important;
+    }
+
+    .order-print-actions {
+        white-space: nowrap;
+    }
+
+    .master-card .btn-action-icon {
+        width: 35px;
+        height: 35px;
+    }
+
+    .order-maintenance-toggle-heading {
+        font-size: 0.64rem !important;
     }
 }
