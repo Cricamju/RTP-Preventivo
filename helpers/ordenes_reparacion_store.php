@@ -6,6 +6,7 @@ require_once __DIR__ . '/mantenimiento_catalogo.php';
 function rtpListRepairOrders(): array
 {
     global $pdoStaging;
+    global $pdo;
 
     if (!isset($pdoStaging)) {
         return [];
@@ -122,11 +123,18 @@ function rtpListRepairOrders(): array
 
         $resultado = [];
         foreach ($filas as $row) {
-            $datosDisponibles = is_numeric($row['km_odo_raw'])
-                && is_numeric($row['km_mant_raw'])
-                && (float) $row['km_odo_raw'] >= (float) $row['km_mant_raw'];
-            $kmAcumNum = $row['km_acum_raw'];
-            $semaforo = calcularSemaforoMantenimientoPHP($kmAcumNum, $row['modelo'], $datosDisponibles);
+            $kmAcumNum = calcularKmAcumuladoMantenimientoPHP(
+                $row['km_odo_raw'],
+                $row['km_mant_raw']
+            );
+            $datosDisponibles = $kmAcumNum !== null;
+            $semaforo = calcularSemaforoMantenimientoPHP(
+                $kmAcumNum,
+                $row['modelo'],
+                $datosDisponibles,
+                $pdo instanceof PDO ? $pdo : null,
+                $row['economico']
+            );
 
             $resultado[] = [
                 'economico'     => $row['economico'],
@@ -140,7 +148,9 @@ function rtpListRepairOrders(): array
                 'fecha_odo'     => $row['fecha_odo'],
                 'km_odo'        => $datosDisponibles ? number_format((float) $row['km_odo_raw'], 1, '.', ',') : 'N/A',
                 'fecha_mant'    => $row['fecha_mant'],
-                'km_mant'       => $datosDisponibles ? number_format((float) $row['km_mant_raw'], 1, '.', ',') : 'N/A',
+                'km_mant'       => is_numeric($row['km_mant_raw'])
+                    ? number_format((float) $row['km_mant_raw'], 1, '.', ',')
+                    : 'N/A',
                 'km_acum'       => $datosDisponibles ? number_format((float) $kmAcumNum, 1, '.', ',') : 'N/A',
                 'dias'          => (string) $row['dias'],
             ];

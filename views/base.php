@@ -78,7 +78,7 @@ $isReportesRoute = str_starts_with($requestPath, '/reportes');
     <link rel="stylesheet" href="/static/css/components/loading-overlay.css?v=1.0">
 
     <?php if (!empty($currentModuleCss)): ?>
-        <link rel="stylesheet" href="<?= $currentModuleCss ?>?v=22.0">
+        <link rel="stylesheet" href="<?= $currentModuleCss ?>?v=26.0">
     <?php endif; ?>
     <link rel="stylesheet" href="/static/css/components/module-topbar.css?v=1.5">
 

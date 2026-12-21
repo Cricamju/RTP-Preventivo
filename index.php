@@ -5,7 +5,7 @@ require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/helpers/module_access.php';
 require_once __DIR__ . '/helpers/ordenes_reparacion_store.php';
 require_once __DIR__ . '/app/controllers/OdometroController.php';
-$odometroController = new OdometroController($pdoStaging);
+$odometroController = new OdometroController($pdoStaging, $pdo);
 
 // Limpieza de caché estricta
 header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
@@ -471,17 +471,21 @@ switch ($requestUri) {
 
         $kmOdo = normalizarKilometrajePHP($contextoActualUnidad['km_odo']);
         $kmMant = normalizarKilometrajePHP($contextoActualUnidad['km_mant']);
-        $datosMantenimientoDisponibles = $kmOdo !== null && $kmMant !== null && $kmOdo >= $kmMant;
-        $kmAcum = $datosMantenimientoDisponibles ? round($kmOdo - $kmMant, 2) : null;
+        $kmAcum = calcularKmAcumuladoMantenimientoPHP($kmOdo, $kmMant);
+        $datosMantenimientoDisponibles = $kmAcum !== null;
         $semaforoInfo = calcularSemaforoMantenimientoPHP(
             $kmAcum,
             (string) $contextoActualUnidad['modelo'],
-            $datosMantenimientoDisponibles
+            $datosMantenimientoDisponibles,
+            $pdo,
+            $formContext['economico']
         );
         $letrasProgramadasActuales = $semaforoInfo['disponible'] && $semaforoInfo['metaKm'] !== null
             ? obtenerCombinacionServiciosPHP(
                 $semaforoInfo['metaKm'],
-                (string) $contextoActualUnidad['modelo']
+                (string) $contextoActualUnidad['modelo'],
+                $pdo,
+                $formContext['economico']
             )['letras']
             : [];
         $authorizedBy = [];

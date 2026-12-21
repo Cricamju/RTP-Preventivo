@@ -10,6 +10,49 @@ let moduleRequestController = null;
 
 let currentPage = 1;
 const rowsPerPage = 100; 
+const pinnedUnitsStorageKey = `rtp_odometro_pinned_units_v1:${encodeURIComponent(
+    document.querySelector('.odometro-card')?.dataset.selectionScope || 'default'
+)}`;
+let pinnedUnitsModule = null;
+
+function readPinnedUnitsByModule() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(pinnedUnitsStorageKey) || '{}');
+        return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+    } catch (error) {
+        console.warn('No se pudieron recuperar las unidades ancladas del odómetro.', error);
+        return {};
+    }
+}
+
+function persistPinnedUnits() {
+    if (!pinnedUnitsModule) return;
+
+    try {
+        const saved = readPinnedUnitsByModule();
+        saved[pinnedUnitsModule] = [...selectedRowIds].filter(Number.isSafeInteger);
+        localStorage.setItem(pinnedUnitsStorageKey, JSON.stringify(saved));
+    } catch (error) {
+        console.warn('No se pudieron guardar las unidades ancladas del odómetro.', error);
+    }
+}
+
+function loadPinnedUnitsForModule(module) {
+    if (!/^0?[1-7]$/.test(module) || module === pinnedUnitsModule) return;
+
+    const saved = readPinnedUnitsByModule();
+    const moduleKey = String(Number(module)).padStart(2, '0');
+    const ids = saved[moduleKey] ?? saved[module] ?? [];
+    selectedRowIds = new Set(
+        Array.isArray(ids)
+            ? ids.filter(id => Number.isSafeInteger(id) && id > 0)
+            : []
+    );
+    pinnedUnitsModule = moduleKey;
+    selectionHistoryStack = [];
+    actualizarEstadoFAB();
+}
+
 const odometroTable = createRtpDataTable({
     tableId: 'odometro-table',
     bodyId: 'odometro-body',
@@ -28,7 +71,10 @@ const odometroTable = createRtpDataTable({
         ? row.estadoMant.prioridad
         : row[column],
     onFilterChange: () => filterTable(),
-    onSelectionChange: () => filterTable(false)
+    onSelectionChange: () => {
+        persistPinnedUnits();
+        filterTable(false);
+    }
 });
 
 function renderPagination(totalUnselectedCount) {
@@ -117,8 +163,9 @@ async function cargarDatosModulo(modulo, resetPage = true) {
         errorConexionModulo = false;
         const catalogoMantenimiento = json.catalogoMantenimiento || [];
         data = (json.data || []).map(item => {
-            const perfilMantenimiento = item.perfilMantenimiento
-                || RtpMaintenanceStatus.getProfile(item.modelo, catalogoMantenimiento);
+            const perfilMantenimiento = Object.hasOwn(item, 'perfilMantenimiento')
+                ? item.perfilMantenimiento
+                : RtpMaintenanceStatus.getProfile(item.modelo, catalogoMantenimiento);
             const estadoMant = RtpMaintenanceStatus.calculate(
                 item.kmAcum,
                 perfilMantenimiento,
@@ -151,14 +198,19 @@ async function cargarDatosModulo(modulo, resetPage = true) {
 }
 
 function ordenarPorDefecto(arr) {
+    const statusRank = row => {
+        if (!row.estadoMant.disponible) return 2;
+        return row.estado === 'Operando' ? 0 : 1;
+    };
+
     return arr.sort((a, b) => {
         const selA = selectedRowIds.has(a.id) ? 1 : 0;
         const selB = selectedRowIds.has(b.id) ? 1 : 0;
         if (selA !== selB) return selB - selA;
 
-        const opA = a.estado === 'Operando' ? 1 : 0;
-        const opB = b.estado === 'Operando' ? 1 : 0;
-        if (opA !== opB) return opB - opA;
+        const stateA = statusRank(a);
+        const stateB = statusRank(b);
+        if (stateA !== stateB) return stateA - stateB;
 
         const priA = a.estadoMant.prioridad;
         const priB = b.estadoMant.prioridad;
@@ -166,7 +218,8 @@ function ordenarPorDefecto(arr) {
 
         const lenA = a.estadoMant.numLetras;
         const lenB = b.estadoMant.numLetras;
-        return lenB - lenA;
+        if (lenA !== lenB) return lenB - lenA;
+        return Number(a.id) - Number(b.id);
     });
 }
 
@@ -241,14 +294,22 @@ function renderTable() {
         const logoAlt = esMetrobus ? 'Metrobús' : 'RTP';
 
         let logoCell = `<td style="text-align: center; vertical-align: middle;"><img src="${logoSrc}" alt="${logoAlt}" style="width: 28px; height: 28px; object-fit: contain;" title="${logoAlt}"></td>`;
+        const unitStatusText = row.estado === 'Detenida' ? 'Detenida' : 'Operando';
+        const unitStatusClass = row.estado === 'Detenida' ? 'is-stopped' : 'is-operating';
+        const unitStatusCell = `<td class="odometro-unit-status-cell"><span class="odometro-unit-status-dot ${unitStatusClass}" role="img" aria-label="${unitStatusText}" title="${unitStatusText}"></span></td>`;
         let detailsCell = `<td style="text-align: center; vertical-align: middle;"><button type="button" class="btn-show-more" onclick="event.stopPropagation(); toggleRowExpansion(${row.id})" title="${isExpanded ? 'Ocultar detalles' : 'Mostrar más información'}" aria-label="${isExpanded ? 'Ocultar detalles' : 'Mostrar más información'}" aria-expanded="${isExpanded}">${isExpanded ? '⌃' : '⌄'}</button></td>`;
         const pdfGsp = row.perfilMantenimiento?.manual;
         const gspCell = pdfGsp
             ? `<a href="/assets/pdfs_gsp/${encodeURIComponent(pdfGsp)}" target="_blank" rel="noopener noreferrer" class="btn-action-doc" title="Abrir Guía de Servicio Preventivo en PDF" style="padding: 4px 10px; font-size: 0.8rem;">📊 GSP</a>`
             : '<span style="color: #9ca3af; font-size: 0.75rem;" title="No hay una GSP registrada para este modelo">GSP no disponible</span>';
-        const metaKmTitle = row.estadoMant.metaKm === null
-            ? 'Mantenimiento no disponible'
-            : `Próx. Meta: ${row.estadoMant.metaKm} Km`;
+        const metaKmTitle = [
+            row.estadoMant.metaKm === null
+                ? 'Mantenimiento no disponible'
+                : `Próx. Meta: ${row.estadoMant.metaKm} Km`,
+            row.kmAcumEstimado
+                ? 'No hay mantenimiento previo registrado; se usa el odómetro actual como base.'
+                : ''
+        ].filter(Boolean).join(' ');
 
         let actionOrdenCell = `<td style="text-align: center;"><a href="/orden-reparacion?economico=${encodeURIComponent(row.economico)}&modulo=${encodeURIComponent(row.modulo)}&origen=odometro" onclick="event.stopPropagation(); marcanUnidadYRefrescar('${row.economico}')" class="btn-action-doc" title="Generar Orden de Reparación">📄 Orden</a></td>`;
 
@@ -264,7 +325,7 @@ function renderTable() {
                 return;
             }
 
-            if (cellIndex >= 10) return;
+            if (cellIndex >= 11) return;
             if (e.target.closest('a') || e.target.closest('button')) return;
             if (e.target.tagName === 'INPUT') return;
             if (e.target.tagName === 'SELECT' && !e.target.disabled) return;
@@ -277,6 +338,7 @@ function renderTable() {
                 <input type="checkbox" class="comparison-checkbox" ${isSelected ? 'checked' : ''} style="cursor: pointer; pointer-events: none;" title="Anclar unidad arriba">
             </td>
             <td style="text-align: center; font-weight: bold; font-size: 0.8rem; color: var(--text-muted);">${numeroConteo}</td>
+            ${unitStatusCell}
             ${logoCell}
             <td class="odometro-centered-cell"><input type="text" class="excel-input" value="${row.economico}" readonly></td>
             <td class="odometro-model-cell"></td>
@@ -296,7 +358,14 @@ function renderTable() {
         modelCell.textContent = row.modelo || '';
         modelCell.title = row.modelo || '';
         modelCell.addEventListener('click', event => event.stopPropagation());
-        tr.children[9].replaceWith(RtpMaintenanceStatus.createCell(row.estadoMant));
+        const statusCell = RtpMaintenanceStatus.createCell(row.estadoMant);
+        const statusBadge = statusCell.querySelector('.semaforo-badge-cell');
+        if (statusBadge) {
+            statusBadge.classList.add('odometro-status-badge');
+            statusBadge.title = row.estadoMant.texto;
+            if (!row.estadoMant.disponible) statusBadge.textContent = '● Sin datos';
+        }
+        tr.children[10].replaceWith(statusCell);
         tableBody.appendChild(tr);
 
         if (isExpanded) {
@@ -304,7 +373,7 @@ function renderTable() {
             extraTr.className = `row-subtable-extra row-semaforo-${colorClass}${isSelected ? ' row-pinned-extra' : ''}`;
             
             extraTr.innerHTML = `
-                <td colspan="12" class="subcell-extra" style="padding: 8px 15px;">
+                <td colspan="13" class="subcell-extra" style="padding: 8px 15px;">
                     <div style="display: flex; justify-content: space-around; align-items: center; width: 100%; font-size: 0.85rem; text-align: center;">
                         <div>
                             <span class="subcell-label">Alta</span>
@@ -323,8 +392,8 @@ function renderTable() {
                             <span class="subcell-val">${row.servicios || 'Ninguno'}</span>
                         </div>
                         <div>
-                            <span class="subcell-label" style="margin-bottom: 2px;">Estado de Unidad</span>
-                            <span class="semaforo-badge-cell ${row.estado === 'Detenida' ? 'rojo' : 'verde'}">${row.estado === 'Detenida' ? '🔴 Detenida' : '🟢 Operando'}</span>
+                            <span class="subcell-label" style="margin-bottom: 2px;">Catálogo de piezas</span>
+                            <span class="semaforo-badge-cell ${row.catalogoRefaccionesDisponible ? 'verde' : 'gris'}">${row.catalogoRefaccionesDisponible ? 'Disponible' : 'No disponible'}</span>
                         </div>
                         <div>
                             ${gspCell}
@@ -363,6 +432,7 @@ function marcanUnidadYRefrescar(economico) {
 
 function filterTable(resetPage = true) {
     const selectedModule = document.getElementById('module-filter-select').value;
+    loadPinnedUnitsForModule(selectedModule);
     const { query: globalQuery, columnFilters } = odometroTable.readFilters();
     const unidadesEnReparacion = obtenerUnidadesEnReparacion();
 
@@ -410,7 +480,7 @@ function exportToExcel() {
     showToast(`📊 📥 Exportando Excel del Módulo ${selectedModule}...`, "info", 4000);
 
     const exportData = filteredData.map((row, index) => ({
-        "No.": index + 1, "Servicio": row.servicio || 'RTP', "Económico": row.economico, "Modelo": row.modelo, "Últ. Mant. Fecha": row.fechaMant, "Últ. Mant. Km": row.kmMant || '0', "Km Odómetro": row.kmActual, "Km Acumulado": row.kmAcum, "Estado Mant.": row.siguienteServicio, "Estado": row.estado
+        "No.": index + 1, "Estado de unidad": row.estado, "Servicio": row.servicio || 'RTP', "Económico": row.economico, "Modelo": row.modelo, "Últ. Mant. Fecha": row.fechaMant, "Últ. Mant. Km": row.kmMant || '0', "Km Odómetro": row.kmActual, "Km Acumulado": row.kmAcum, "Estado Mant.": row.siguienteServicio
     }));
     const ws = XLSX.utils.json_to_sheet(exportData);
     const wb = XLSX.utils.book_new();
@@ -441,12 +511,12 @@ function exportToPDF() {
         doc.text("MÓDULO: " + selectedModule, pageWidth / 2, 24, { align: "center" });
 
         const bodyData = filteredData.map((row, index) => [
-            (index + 1).toString(), row.servicio || 'RTP', row.economico, row.modelo, row.fechaMant, row.kmMant || '0', row.kmActual, row.kmAcum, row.siguienteServicio, row.estado
+            (index + 1).toString(), row.estado, row.servicio || 'RTP', row.economico, row.modelo, row.fechaMant, row.kmMant || '0', row.kmActual, row.kmAcum, row.siguienteServicio
         ]);
 
         doc.autoTable({
             startY: 35,
-            head: [['#', 'Servicio', 'Económico', 'Modelo / Unidad', 'Últ. Mant. Fecha', 'Últ. Mant. Km', 'Km Odómetro', 'Km Acum.', 'Estado Mantenimiento', 'Estado']],
+            head: [['#', 'Estado de unidad', 'Servicio', 'Económico', 'Modelo / Unidad', 'Últ. Mant. Fecha', 'Últ. Mant. Km', 'Km Odómetro', 'Km Acum.', 'Estado Mantenimiento']],
             body: bodyData,
             theme: 'grid',
             headStyles: { fillColor: [0, 147, 69], textColor: [255, 255, 255], halign: 'center' },

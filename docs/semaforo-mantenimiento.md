@@ -6,7 +6,7 @@ El sistema calcula cuántos kilómetros recorrió la unidad desde su último man
 
 `kilómetros acumulados = lectura actual del odómetro - odómetro registrado en el último mantenimiento`
 
-Después busca el GSP asociado a la familia del modelo. El GSP dice a qué kilometraje corresponde cada letra (A, B, C...). El sistema compara los kilómetros acumulados con esos hitos y muestra el servicio que toca junto con un color.
+Después busca el GSP asociado a la familia exacta del modelo. Los intervalos que mandan son los del PDF; el catálogo de refacciones de la base de datos no sustituye esos intervalos. Si el modelo no coincide con un GSP soportado, el estado queda como no disponible.
 
 Piensa en cada hito como una fecha de vencimiento:
 
@@ -15,14 +15,14 @@ Piensa en cada hito como una fecha de vencimiento:
 - **Rojo — Vencido:** ya se pasó un hito por más de 500 km y todavía falta más de 500 km para el siguiente.
 - **Gris — Datos no disponibles o sin registrar:** no hay GSP verificable para ese modelo, falta el kilometraje necesario o el odómetro actual es menor que el kilometraje del último mantenimiento.
 
-El cálculo asume que el último mantenimiento registrado es correcto. Cuando se realiza y registra el mantenimiento, el acumulado vuelve a empezar desde ese nuevo odómetro.
+El cálculo asume que el último mantenimiento registrado es correcto. Cuando se realiza y registra el mantenimiento, el acumulado vuelve a empezar desde ese nuevo odómetro. Si todavía no existe ningún mantenimiento registrado, se usa el odómetro actual como base estimada y la vista lo indica. Si el odómetro actual es menor que el último kilometraje de mantenimiento, el estado queda como no disponible.
 
 ## Cómo decide las letras
 
-1. Toma del GSP el intervalo más corto. Por ejemplo, si A es cada 12,000 km, el siguiente hito de servicio se repite cada 12,000 km.
-2. Encuentra el hito anterior y el siguiente según los kilómetros acumulados.
-3. Decide si corresponde verde, amarillo o rojo según la distancia a esos hitos.
-4. Para nombrar el servicio, revisa todas las letras del GSP: incluye una letra si su kilometraje divide exactamente el hito (no queda residuo).
+1. Toma el intervalo más corto del GSP. Ese intervalo marca cada cuánto se repite el ciclo base. Por ejemplo, si A es 12,000 km, los hitos base son 12,000, 24,000, 36,000...
+2. Con los kilómetros acumulados `K` y el intervalo base `B`, calcula `hito anterior = floor(K / B) × B` y `hito siguiente = hito anterior + B`.
+3. Si todavía no se llegó al primer hito, el estado es verde mientras falten más de 500 km y amarillo cuando falten 500 km o menos. Después del primer hito, queda amarillo si está a 500 km o menos del hito anterior o del siguiente; entre esas ventanas queda rojo porque ya pasó un servicio y aún no llega al próximo. Exactamente 500 km cuenta como amarillo.
+4. Para elegir qué letras mostrar, toma el hito que se está evaluando: antes del próximo hito se evalúa el siguiente; si ya pasó el anterior y aún no está cerca del próximo, se evalúa el anterior. Revisa cada intervalo del GSP y muestra su letra si el hito es divisible exactamente por ese intervalo. Para comprobar la divisibilidad, el kilometraje se redondea al entero más cercano.
 
 Por eso pueden aparecer varias letras juntas. Por ejemplo, en el GSP MASA G12R, A es 12,000 km y C es 36,000 km. A los 36,000 km corresponden **A + C**: el hito de 36,000 también es múltiplo del intervalo de A.
 
@@ -41,26 +41,26 @@ Todos los intervalos siguientes están en kilómetros y los PDF legibles indican
 | Mercedes Benz Torino 2002/2004/2006/2009 | `MB_TORINO.pdf` | A 5, B 10, C 15, D 20, E 30, F 60, G 120, H 180, I 240, J 480 |
 | Volvo Torino Marcopolo 2020 | `torino_volvo.pdf` | A 5, B 15, C 20, D 30, E 45, F 60, G 120, H 240, I 480 |
 | Yutong ZK6990HGQ 2023 | `Yutong.pdf`, `yutong_2.pdf` | A 15, B 30, C 45, D 60, E 90, F 120, G 240, H 480 |
-| Procity 2016 | `procity2016.pdf` | No se pudo confirmar: el PDF tiene errores de lectura y sus páginas se renderizan en blanco. No se asignan letras ni color de vencimiento. |
+| Volvo Procity | `procity2016.pdf` | A 5, B 15, C 20, D 30, E 45, F 60, G 120, H 240, I 480 |
 
 Los dos GSP de Yutong muestran los mismos intervalos; el perfil del sistema enlaza la versión `yutong_2.pdf`.
 
-## Ejemplo sencillo de cada GSP
+## Ejemplo calculado de cada GSP
 
 En cada ejemplo faltan 300 km para el hito indicado, así que el color es amarillo. Las letras son las que corresponden al hito, no solamente a la letra cuyo número aparece primero.
 
-| Modelo/familia | Km acumulados | Hito que se revisa | Letras que resultan | Resultado |
-|---|---:|---:|---|---|
-| Volvo Caio Access 2020 | 14,700 | 15,000 | A + B | Amarillo: A está cada 5,000 y B cada 15,000 |
-| Volvo articulado | 44,700 | 45,000 | A + C | Amarillo; B es cada 30,000 y no cae en 45,000 |
-| Volvo biarticulado | 29,700 | 30,000 | A + B + D | Amarillo; C es cada 20,000 y no cae en 30,000 |
-| Cosmopolitan | 29,700 | 30,000 | A + C | Amarillo; B es cada 20,000 y no cae en 30,000 |
-| Dina Linner 12 | 59,700 | 60,000 | A + B + D | Amarillo; E es cada 90,000 |
-| MASA Bus G12R | 35,700 | 36,000 | A + C | Amarillo |
-| Mercedes Benz Torino | 14,700 | 15,000 | A + C | Amarillo |
-| Volvo Torino Marcopolo 2020 | 14,700 | 15,000 | A + B | Amarillo |
-| Yutong ZK6990HGQ 2023 | 59,700 | 60,000 | A + B + D | Amarillo |
-| Procity 2016 | Cualquier kilometraje | Sin hito verificable | Sin letras | Gris: datos no disponibles o sin registrar |
+| Modelo/familia | Ejemplo de K | Hito elegido y distancia | Operación para obtener las letras | Resultado |
+|---|---:|---|---|---|
+| Volvo Caio Access 2020 | 14,700 | 15,000; faltan 300 km | 15,000 ÷ 5,000 = 3 → A; 15,000 ÷ 15,000 = 1 → B | **A + B**, amarillo |
+| Volvo articulado | 44,700 | 45,000; faltan 300 km | 45,000 ÷ 15,000 = 3 → A; 45,000 ÷ 45,000 = 1 → C | **A + C**, amarillo |
+| Volvo biarticulado | 29,700 | 30,000; faltan 300 km | 30,000 ÷ 5,000 = 6 → A; ÷ 10,000 = 3 → B; ÷ 30,000 = 1 → D | **A + B + D**, amarillo |
+| Ayco Mercedes Benz Cosmopolitan | 29,700 | 30,000; faltan 300 km | 30,000 ÷ 10,000 = 3 → A; 30,000 ÷ 30,000 = 1 → C | **A + C**, amarillo |
+| Dina Linner 12 | 59,700 | 60,000; faltan 300 km | 60,000 ÷ 15,000 = 4 → A; ÷ 30,000 = 2 → B; ÷ 60,000 = 1 → D | **A + B + D**, amarillo |
+| MASA Bus G12R | 35,700 | 36,000; faltan 300 km | 36,000 ÷ 12,000 = 3 → A; 36,000 ÷ 36,000 = 1 → C | **A + C**, amarillo |
+| Mercedes Benz Torino 2002/2004/2006/2009 | 14,700 | 15,000; faltan 300 km | 15,000 ÷ 5,000 = 3 → A; 15,000 ÷ 15,000 = 1 → C | **A + C**, amarillo |
+| Volvo Torino Marcopolo 2020 | 14,700 | 15,000; faltan 300 km | 15,000 ÷ 5,000 = 3 → A; 15,000 ÷ 15,000 = 1 → B | **A + B**, amarillo |
+| Yutong ZK6990HGQ 2023 | 59,700 | 60,000; faltan 300 km | 60,000 ÷ 15,000 = 4 → A; ÷ 30,000 = 2 → B; ÷ 60,000 = 1 → D | **A + B + D**, amarillo |
+| Volvo Procity | 14,700 | 15,000; faltan 300 km | 15,000 ÷ 5,000 = 3 → A; 15,000 ÷ 15,000 = 1 → B | **A + B**, amarillo |
 
 ### Ejemplo de colores con MASA G12R
 
@@ -72,9 +72,9 @@ Su primer hito es 12,000 km:
 - **12,501 km:** se excedió el hito por 501 km; rojo hasta acercarse a 24,000 km.
 - **23,500 km:** faltan 500 km para 24,000; amarillo y el servicio previsto es A + B.
 
-## Comparación con los modelos activos de la base
+## Comparación histórica con los modelos activos de la base
 
-Se consultaron los modelos distintos de `public.pv` en `staging_rtp`, usando `pv_estatus = 1` y `pv_cve_tipo_unidad >= 2100`, igual que el filtro de unidades activas del módulo. La consulta encontró 26 nombres distintos: solo **MERCEDES BENZ 1423/51 TORINO 2002** coincide con un perfil GSP específico verificable. Los otros 25 quedan en gris, sin inventarles un intervalo:
+En un corte anterior se consultaron los modelos distintos de `public.pv` en `staging_rtp`, usando `pv_estatus = 1` y `pv_cve_tipo_unidad >= 2100`, igual que el filtro de unidades activas del módulo. Ese corte encontró 26 nombres distintos y solo **MERCEDES BENZ 1423/51 TORINO 2002** coincidía entonces con un perfil GSP. La lista es histórica, no un inventario actual; el GSP de Procity se incorporó después. Los modelos sin coincidencia exacta con un perfil verificable quedan en gris, sin inventarles un intervalo:
 
 - Modelo vacío (1 registro de modelo distinto)
 - DINA MOYADA 2026
@@ -102,13 +102,15 @@ Se consultaron los modelos distintos de `public.pv` en `staging_rtp`, usando `pv
 - YUTONG ELECTRICO 2025
 - YUTONG ELECTRICO 2026
 
-Que una marca aparezca en un GSP no basta para reutilizar sus intervalos. Por ejemplo, el GSP disponible de MASA es para G12R, no para U18 Fénix; el GSP de Yutong es para ZK6990HGQ, no para Yutong eléctrico; y el GSP Mercedes Torino es para los años 2002, 2004, 2006 y 2009, no para el Torino 2020. Hasta obtener los GSP correctos, esos modelos deben decir **«Datos no disponibles o sin registrar»**.
+Que una marca aparezca en un GSP no basta para reutilizar sus intervalos. Por ejemplo, el GSP disponible de MASA es para G12R, no para U18 Fénix; el GSP de Yutong es para ZK6990HGQ, no para Yutong eléctrico; y el GSP Mercedes Torino es para los años 2002, 2004, 2006 y 2009, no para el Torino 2020. Hasta obtener los GSP correctos, esos modelos deben decir **«Datos no disponibles o sin registrar»**, aunque exista un catálogo de refacciones para otra familia.
 
 ## Qué se contrastó y qué falta
 
-- Los intervalos de los nueve perfiles con tablas legibles coinciden con el encabezado «TIPO DE SERVICIO» de su GSP.
+- Los intervalos de los perfiles con tablas legibles coinciden con el encabezado «TIPO DE SERVICIO» de su GSP.
 - El código suma los kilometrajes de las letras que vencen en un mismo hito; no se limita a mostrar una letra cada vez.
-- `procity2016.pdf` existe, pero el archivo no se pudo leer correctamente y la página renderizada queda en blanco. Hace falta una copia legible para calcular su perfil.
-- El sistema calcula por kilometraje acumulado desde el último mantenimiento registrado. Si esa fecha/lectura o la familia del modelo están mal capturadas, el semáforo también puede resultar incorrecto; por eso un caso gris debe revisarse, no interpretarse como “seguro”.
+- `procity2016.pdf` ya es legible y el perfil Volvo Procity usa los hitos de su encabezado «TIPO DE SERVICIO».
+- Los intervalos de semáforo se toman del perfil GSP reconocido, no de `cat_intervalo_preventivo`, que alimenta el catálogo de refacciones.
+- Si no hay mantenimiento previo, el cálculo usa el odómetro actual como base estimada. El estado muestra una nota para que no se confunda con un acumulado confirmado desde el último mantenimiento.
+- Si la lectura del odómetro, la del mantenimiento o la familia del modelo están mal capturadas, el semáforo también puede resultar incorrecto; por eso un caso gris debe revisarse, no interpretarse como “seguro”.
 
 La lógica está implementada en `helpers/semaforo_helper.php` y su presentación equivalente en `static/js/components/maintenance-status.js`.

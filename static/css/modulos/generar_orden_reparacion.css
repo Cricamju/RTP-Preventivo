@@ -81,6 +81,30 @@ main.content-area {
 .custom-select-input option { background: #1f2937; color: #ffffff; }
 
 .form-actions { display: flex; justify-content: flex-end; gap: 15px; margin-top: 10px; width: 100%; box-sizing: border-box; }
+.order-submit-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+}
+.btn-gsp-print {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 9px 16px;
+    border: 0;
+    border-radius: 8px;
+    background: #dc2626;
+    color: #fff;
+    font-size: 0.86rem;
+    font-weight: 700;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.2s ease, transform 0.2s ease;
+}
+.btn-gsp-print:hover:not(:disabled) { background: #b91c1c; color: #fff; transform: translateY(-1px); }
+.btn-gsp-print:disabled { cursor: not-allowed; opacity: 0.65; }
 .btn-action-cancel {
     background-color: #dc2626; color: white; padding: 10px 20px; border-radius: 8px;
     text-decoration: none; font-weight: 600; font-size: 0.9rem; transition: all 0.2s; display: inline-block; text-align: center;
@@ -135,6 +159,7 @@ body.light-theme .custom-select-input option { background: #ffffff; color: #1118
     body.light-theme .doc-table tbody td { border-color: #e5e7eb; }
     .form-actions { flex-wrap: wrap; }
     .form-actions > * { flex: 1 1 120px; }
+    .order-submit-actions { flex: 1 1 140px; }
 }
 
 .order-form { gap: 16px; }
@@ -200,7 +225,13 @@ body.light-theme .custom-select-input option { background: #ffffff; color: #1118
 }
 
 .order-date-field {
-    width: min(100%, 320px);
+    width: min(100%, 360px);
+}
+
+.order-date-field > label,
+.order-date-field > label span,
+.order-date-hint {
+    white-space: nowrap;
 }
 
 .order-date-control {
@@ -706,7 +737,7 @@ body.light-theme .maintenance-admin-dialog-card input {
 
     body.light-theme .order-form-footer { border-top-color: #e5e7eb; }
 
-    .order-date-field { width: min(100%, 280px); }
+    .order-date-field { width: min(100%, 360px); }
     .order-date-field > label {
         font-size: 0.76rem;
     }
@@ -785,7 +816,9 @@ body.light-theme .maintenance-admin-dialog-card input {
     .maintenance-bulk-button { min-height: 30px; padding: 4px 8px; font-size: 0.72rem; }
     .maintenance-letter-toggle { min-height: 40px; padding: 6px 9px; }
     .order-form-footer { gap: 8px; padding-top: 6px; }
-    .order-date-field { width: min(100%, 240px); }
+    .order-date-field { width: min(100%, 320px); }
+    .order-date-field > label { font-size: 0.66rem; }
+    .order-date-hint { font-size: 0.62rem; }
     .order-date-field .custom-date-input { min-height: 32px; padding: 4px 8px; }
     .form-actions .btn-action-cancel,
     .form-actions .btn-action-save {

@@ -125,7 +125,11 @@ require_once __DIR__ . '/../../helpers/semaforo_helper.php';
             <tbody id="body-ordenes">
                 <?php if (!empty($ordenes)): ?>
                     <?php foreach ($ordenes as $index => $ord): 
-                        $perfilMantenimiento = obtenerPerfilMantenimientoPHP($ord['modelo']);
+                        $perfilMantenimiento = obtenerPerfilMantenimientoPHP(
+                            $ord['modelo'],
+                            isset($pdo) && $pdo instanceof PDO ? $pdo : null,
+                            $ord['economico']
+                        );
                         $pdfFile = $perfilMantenimiento['manual'] ?? null;
                         $colorClass = $ord['color'] ?? 'verde';
                         $servicioEsMetrobus = ($ord['servicio'] ?? 'RTP') === 'METROBUS';
