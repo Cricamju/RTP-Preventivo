@@ -442,7 +442,7 @@ $formatCatalogNumber = static function ($value, int $decimals = 0): string {
                                                                     >
                                                                 </td>
                                                                 <td data-label="Kilometraje"><?php echo htmlspecialchars((string) $grupo['kilometraje']); ?></td>
-                                                                <td data-label="Folio"><?php echo htmlspecialchars($formatCatalogNumber($item['folio'])); ?></td>
+                                                                <td data-label="Folio"><?php echo htmlspecialchars((string) $item['folio']); ?></td>
                                                                 <td data-label="Descripción" class="maintenance-part-description">
                                                                     <?php echo htmlspecialchars($formatCatalogNumber($item['descripcion'])); ?>
                                                                 </td>
