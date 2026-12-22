@@ -107,18 +107,19 @@ body.light-theme .btn-toggle-mode.editable {
 #odometro-table colgroup col:nth-child(1) { width: 3% !important; }
 #odometro-table colgroup col:nth-child(2) { width: 3% !important; }
 #odometro-table colgroup col:nth-child(3) { width: 6% !important; }
-#odometro-table colgroup col:nth-child(4) { width: 8% !important; }
-#odometro-table colgroup col:nth-child(5) { width: 19% !important; }
-#odometro-table colgroup col:nth-child(6) { width: 8% !important; }
-#odometro-table colgroup col:nth-child(7) { width: 9% !important; }
-#odometro-table colgroup col:nth-child(8) { width: 9% !important; }
+#odometro-table colgroup col:nth-child(4) { width: 5% !important; }
+#odometro-table colgroup col:nth-child(5) { width: 7% !important; }
+#odometro-table colgroup col:nth-child(6) { width: 19% !important; }
+#odometro-table colgroup col:nth-child(7) { width: 7% !important; }
+#odometro-table colgroup col:nth-child(8) { width: 8% !important; }
 #odometro-table colgroup col:nth-child(9) { width: 8% !important; }
-#odometro-table colgroup col:nth-child(10) { width: 12% !important; }
-#odometro-table colgroup col:nth-child(11) { width: 10% !important; }
-#odometro-table colgroup col:nth-child(12) { width: 5% !important; }
+#odometro-table colgroup col:nth-child(10) { width: 7% !important; }
+#odometro-table colgroup col:nth-child(11) { width: 11% !important; }
+#odometro-table colgroup col:nth-child(12) { width: 11% !important; }
+#odometro-table colgroup col:nth-child(13) { width: 5% !important; }
 
-#odometro-table > thead > tr:first-child > th:nth-child(-n+3),
-#odometro-table > tbody > tr:not(.row-subtable-extra):not(.table-empty-state-row):not(.table-end-filler) > td:nth-child(-n+3) {
+#odometro-table > thead > tr:first-child > th:nth-child(-n+2),
+#odometro-table > tbody > tr:not(.row-subtable-extra):not(.table-empty-state-row):not(.table-end-filler) > td:nth-child(-n+2) {
     width: auto !important;
     min-width: 0 !important;
     max-width: none !important;
@@ -133,6 +134,44 @@ body.light-theme .btn-toggle-mode.editable {
 }
 
 #odometro-table thead th[data-sort-col="modelo"] { white-space: normal; }
+
+#odometro-table .odometro-status-badge {
+    display: inline-block;
+    box-sizing: border-box;
+    max-width: 100%;
+    padding: 3px 5px;
+    font-size: 0.68rem;
+    line-height: 1.15;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+#odometro-table .odometro-unit-status-header {
+    line-height: 1.15;
+    text-align: center;
+    white-space: normal;
+}
+
+#odometro-table .odometro-unit-status-cell { text-align: center; }
+
+#odometro-table .odometro-unit-status-dot {
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 50%;
+    vertical-align: middle;
+}
+
+#odometro-table .odometro-unit-status-dot.is-operating {
+    background: #10b981;
+    box-shadow: 0 0 7px rgba(16, 185, 129, 0.6);
+}
+
+#odometro-table .odometro-unit-status-dot.is-stopped {
+    background: #ef4444;
+    box-shadow: 0 0 7px rgba(239, 68, 68, 0.6);
+}
 
 .odometro-centered-cell .excel-input {
     text-align: center;

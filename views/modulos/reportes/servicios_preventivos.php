@@ -47,7 +47,8 @@ if (isset($pdoStaging)) {
         FROM public.mantenimiento_orden_reparacion mor
         INNER JOIN public.pv p
         ON p.pv_eco = mor.pv_eco
-        AND p.activo = TRUE
+        AND p.pv_estatus = 1
+        AND p.pv_cve_tipo_unidad >= 2100
         LEFT JOIN public.pv_marca_chasis_carroceria mcc 
             ON p.pv_cve_marca_chasis_carroceria = mcc.cve_marca_chasis_carroceria
         LEFT JOIN public.marca m 
@@ -69,16 +70,19 @@ if (isset($pdoStaging)) {
             $semaforo = calcularSemaforoMantenimientoPHP(
                 $row['km_acum'],
                 $row['modelo'],
-                is_numeric($row['km_acum'])
-            );
-                while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-            $semaforo = calcularSemaforoMantenimientoPHP(
-                $row['km_acum'],
-                $row['modelo'],
                 is_numeric($row['km_acum']),
                 $pdoStaging,
                 $row['economico']
             );
+
+            $reporteServiciosData[] = [
+                'modulo'        => $row['modulo'],
+                'economico'     => $row['economico'],
+                'servicio'      => $row['servicio'],
+                'modelo'        => $row['modelo'],
+                'noOrden'       => $row['no_orden'],
+                'tipoServicio'  => $semaforo['texto'],
+                'color'         => $semaforo['color'],
                 'fechaCreacion' => $row['fecha_creacion'],
                 'kmCreacion'    => (float) $row['km_creacion'],
                 'fechaIngreso'  => $row['fecha_ingreso'],

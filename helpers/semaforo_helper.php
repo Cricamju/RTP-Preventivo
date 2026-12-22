@@ -133,8 +133,9 @@ function obtenerCatalogoLegacyPHP(): array
         [
             'id' => 'procity',
             'alias' => ['procity'],
-            'manual' => null,
-            'servicios' => [],
+            'requiere' => ['volvo'],
+            'manual' => 'procity2016.pdf',
+            'servicios' => ['A' => 5000, 'B' => 15000, 'C' => 20000, 'D' => 30000, 'E' => 45000, 'F' => 60000, 'G' => 120000, 'H' => 240000, 'I' => 480000],
         ],
         [
             'id' => 'access',
@@ -148,36 +149,18 @@ function obtenerCatalogoLegacyPHP(): array
 
 function obtenerCatalogoMantenimientoPHP(?PDO $pdo = null): array
 {
-    $bd = cargarCatalogoPreventivoDesdeBD($pdo);
-    $catalogoBD = array_values($bd['perfiles']);
-
-    if (!empty($catalogoBD)) {
-        return array_merge($catalogoBD, obtenerCatalogoLegacyPHP());
-    }
-
+    // The preventive-parts catalog is separate; only PDF-backed profiles define GSP intervals.
     return obtenerCatalogoLegacyPHP();
 }
 
-function obtenerPerfilMantenimientoPHP($modelo, ?PDO $pdo = null, $pvEco = null): ?array
+function obtenerPerfilLegacyPorModeloPHP($modelo): ?array
 {
-    $bd = cargarCatalogoPreventivoDesdeBD($pdo);
-
-    if ($pvEco !== null && is_numeric($pvEco)) {
-        $ecoInt = (int) $pvEco;
-        if (isset($bd['unidades'][$ecoInt])) {
-            $claveModelo = $bd['unidades'][$ecoInt];
-            if (isset($bd['perfiles'][$claveModelo]) && !empty($bd['perfiles'][$claveModelo]['servicios'])) {
-                return $bd['perfiles'][$claveModelo];
-            }
-        }
-    }
-
     $nombre = strtolower(trim((string) $modelo));
     if ($nombre === '') {
         return null;
     }
 
-    foreach (obtenerCatalogoMantenimientoPHP($pdo) as $perfil) {
+    foreach (obtenerCatalogoLegacyPHP() as $perfil) {
         $coincide = false;
         foreach ($perfil['alias'] ?? [] as $alias) {
             if ($alias !== '' && strpos($nombre, $alias) !== false) {
@@ -222,6 +205,11 @@ function obtenerPerfilMantenimientoPHP($modelo, ?PDO $pdo = null, $pvEco = null)
     return null;
 }
 
+function obtenerPerfilMantenimientoPHP($modelo, ?PDO $pdo = null, $pvEco = null): ?array
+{
+    return obtenerPerfilLegacyPorModeloPHP($modelo);
+}
+
 function normalizarKilometrajePHP($kilometraje): ?float
 {
     if (is_numeric($kilometraje)) {
@@ -238,6 +226,26 @@ function normalizarKilometrajePHP($kilometraje): ?float
     }
 
     return (float) str_replace(',', '', $valor);
+}
+
+function calcularKmAcumuladoMantenimientoPHP($kmActual, $kmUltimoMantenimiento): ?float
+{
+    $kmActual = normalizarKilometrajePHP($kmActual);
+    $kmUltimoMantenimiento = normalizarKilometrajePHP($kmUltimoMantenimiento);
+
+    if ($kmActual === null || $kmActual < 0) {
+        return null;
+    }
+
+    if ($kmUltimoMantenimiento === null) {
+        return round($kmActual, 2);
+    }
+
+    if ($kmUltimoMantenimiento < 0 || $kmActual < $kmUltimoMantenimiento) {
+        return null;
+    }
+
+    return round($kmActual - $kmUltimoMantenimiento, 2);
 }
 
 function obtenerCombinacionServiciosPHP($kmAcum, $modelo, ?PDO $pdo = null, $pvEco = null): array

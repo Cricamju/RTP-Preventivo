@@ -3,6 +3,10 @@
 $user_modulo = isset($_SESSION['modulo_usuario']) ? trim($_SESSION['modulo_usuario']) : ''; 
 $modulo_asignado = rtpNormalizeModuleId($user_modulo);
 $puede_seleccionar_modulo = rtpCanSelectAnyModule();
+$modulo_solicitado = rtpNormalizeModuleId($_GET['modulo'] ?? '');
+$modulo_inicial = $puede_seleccionar_modulo
+    ? ($modulo_solicitado ?? $modulo_asignado)
+    : $modulo_asignado;
 $rtpTableEnablePin = true;
 ?>
 <?php include __DIR__ . '/../../components/table/styles.php'; ?>
@@ -26,7 +30,7 @@ $rtpTableEnablePin = true;
                     foreach ($modulosOpciones as $numeroModulo):
                     $opcionModulo = str_pad((string) $numeroModulo, 2, '0', STR_PAD_LEFT);
                 ?>
-                    <option value="<?= $opcionModulo ?>" <?= ($modulo_asignado === $opcionModulo) ? 'selected' : '' ?>>Módulo <?= $opcionModulo ?></option>
+                    <option value="<?= $opcionModulo ?>" <?= ($modulo_inicial === $opcionModulo) ? 'selected' : '' ?>>Módulo <?= $opcionModulo ?></option>
                 <?php endforeach; ?>
             </select>
         </div>
@@ -44,8 +48,8 @@ $rtpTableEnablePin = true;
 </div>
 
 <!-- TARJETA Y TABLA -->
-<div class="management-card odometro-card master-card">
-    <div id="odometro-empty-state" class="module-empty-card" <?php echo $modulo_asignado !== null ? 'hidden' : ''; ?>>
+<div class="management-card odometro-card master-card" data-selection-scope="<?php echo htmlspecialchars((string) ($_SESSION['username'] ?? 'default'), ENT_QUOTES, 'UTF-8'); ?>">
+    <div id="odometro-empty-state" class="module-empty-card" <?php echo $modulo_inicial !== null ? 'hidden' : ''; ?>>
         <div class="empty-icon">📌</div>
         <h3>Seleccione un módulo</h3>
         <p>Por favor, seleccione un Módulo en la barra superior para consultar el parque vehicular.</p>
@@ -56,15 +60,16 @@ $rtpTableEnablePin = true;
     <colgroup>
         <col style="width: 3%;"> <!-- Anclar -->
         <col style="width: 3%;"> <!-- # -->
-        <col style="width: 6%;"> <!-- Logo RTP / MB -->
-        <col style="width: 8%;"> <!-- Económico -->
+        <col style="width: 6%;"> <!-- Estado de unidad -->
+        <col style="width: 5%;"> <!-- Logo RTP / MB -->
+        <col style="width: 7%;"> <!-- Económico -->
         <col style="width: 19%;"> <!-- Modelo / Unidad -->
-        <col style="width: 8%;"> <!-- Últ. Mant. Fecha -->
-        <col style="width: 9%;"> <!-- Últ. Mant. Km -->
-        <col style="width: 9%;"> <!-- Odómetro (Km) -->
-        <col style="width: 8%;"> <!-- Km Acumulado -->
-        <col style="width: 12%;"> <!-- Estado Mantenimiento -->
-        <col style="width: 10%;"> <!-- Generar Documentos -->
+        <col style="width: 7%;"> <!-- Últ. Mant. Fecha -->
+        <col style="width: 8%;"> <!-- Últ. Mant. Km -->
+        <col style="width: 8%;"> <!-- Odómetro (Km) -->
+        <col style="width: 7%;"> <!-- Km Acumulado -->
+        <col style="width: 11%;"> <!-- Estado Mantenimiento -->
+        <col style="width: 11%;"> <!-- Generar Documentos -->
         <col style="width: 5%;"> <!-- Detalles -->
     </colgroup>
     <thead>
@@ -72,6 +77,7 @@ $rtpTableEnablePin = true;
         <tr>
             <th rowspan="2" title="Anclar esta unidad en la parte superior">📌</th>
             <th rowspan="2">#</th>
+            <th rowspan="2" data-sort-col="estado" class="odometro-unit-status-header"><span>Estado de<br>unidad</span></th>
             <th rowspan="2" data-sort-col="servicio">Servicio</th>
             <th rowspan="2" data-sort-col="economico">Económico</th>
             <th rowspan="2" data-sort-col="modelo">Modelo / Unidad</th>
@@ -91,6 +97,7 @@ $rtpTableEnablePin = true;
         <tr class="header-filter-row">
             <th>-</th>
             <th>-</th>
+            <th><input type="text" class="column-filter" placeholder="Estado..." data-col="estado"></th>
             <th>-</th>
             <th><input type="text" class="column-filter" placeholder="Filtrar..." data-col="economico"></th>
             <th><input type="text" class="column-filter" placeholder="Modelo..." data-col="modelo"></th>
@@ -111,4 +118,4 @@ $rtpTableEnablePin = true;
 <?php include __DIR__ . '/../../components/table/comparison_fab.php'; ?>
 
 <?php include __DIR__ . '/../../components/table/scripts.php'; ?>
-<script src="/static/js/modulos/odometro.js?v=61.0"></script>
+<script src="/static/js/modulos/odometro.js?v=67.0"></script>

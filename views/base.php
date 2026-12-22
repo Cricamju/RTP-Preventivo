@@ -73,12 +73,12 @@ $isReportesRoute = str_starts_with($requestPath, '/reportes');
     </script>
     <link rel="icon" href="/static/img/logos/main_logo.png" type="image/png">
     
-    <link rel="stylesheet" href="/static/css/base/base_private.css?v=25.0">
+    <link rel="stylesheet" href="/static/css/base/base_private.css?v=27.0">
     <link rel="stylesheet" href="/static/css/components/accessibility.css?v=2.0">
     <link rel="stylesheet" href="/static/css/components/loading-overlay.css?v=1.0">
 
     <?php if (!empty($currentModuleCss)): ?>
-        <link rel="stylesheet" href="<?= $currentModuleCss ?>?v=22.0">
+        <link rel="stylesheet" href="<?= $currentModuleCss ?>?v=26.0">
     <?php endif; ?>
     <link rel="stylesheet" href="/static/css/components/module-topbar.css?v=1.5">
 

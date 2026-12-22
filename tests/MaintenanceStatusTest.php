@@ -44,4 +44,54 @@ final class MaintenanceStatusTest extends TestCase
         self::assertSame('gris', $status['color']);
         self::assertSame('Datos no disponibles o sin registrar', $status['texto']);
     }
+
+    public function testVolvoProcityUsesTheUpdatedGspProfile(): void
+    {
+        $profile = obtenerPerfilMantenimientoPHP('VOLVO B7R PROCITY 2016');
+
+        self::assertSame('procity', $profile['id']);
+        self::assertSame('procity2016.pdf', $profile['manual']);
+        self::assertSame(15000, $profile['servicios']['B']);
+        self::assertSame('A + B', calcularSemaforoMantenimientoPHP(14700, 'VOLVO B7R PROCITY 2016')['servicioTexto']);
+    }
+
+    public function testOdometerCanBeUsedWhenNoMaintenanceRecordExists(): void
+    {
+        $accumulatedKm = calcularKmAcumuladoMantenimientoPHP(819684.18, null);
+        $status = calcularSemaforoMantenimientoPHP(
+            $accumulatedKm,
+            'MERCEDES BENZ 1423/51 TORINO 2002'
+        );
+
+        self::assertSame(819684.18, $accumulatedKm);
+        self::assertTrue($status['disponible']);
+        self::assertNotSame('Datos no disponibles o sin registrar', $status['servicioTexto']);
+    }
+
+    public function testAccumulatedKilometersStillRejectAnOdometerLowerThanLastMaintenance(): void
+    {
+        self::assertNull(calcularKmAcumuladoMantenimientoPHP(12000, 12500));
+    }
+
+    public function testDocumentedGspExamplesMatchTheConfiguredIntervals(): void
+    {
+        $examples = [
+            ['VOLVO CAIO ACCESS 2020', 14700, 'A + B'],
+            ['VOLVO ARTICULADO', 44700, 'A + C'],
+            ['VOLVO BIARTICULADO', 29700, 'A + B + D'],
+            ['AYCO MERCEDES BENZ COSMOPOLITAN', 29700, 'A + C'],
+            ['DINA LINNER 12', 59700, 'A + B + D'],
+            ['MASA BUS G12R', 35700, 'A + C'],
+            ['MERCEDES BENZ 1423/51 TORINO 2002', 14700, 'A + C'],
+            ['VOLVO TORINO MARCOPOLO 2020', 14700, 'A + B'],
+            ['YUTONG ZK6990HGQ 2023', 59700, 'A + B + D'],
+            ['VOLVO B7R PROCITY 2016', 14700, 'A + B'],
+        ];
+
+        foreach ($examples as [$model, $km, $expectedLetters]) {
+            $status = calcularSemaforoMantenimientoPHP($km, $model);
+            self::assertSame($expectedLetters, $status['servicioTexto'], $model);
+            self::assertSame('amarillo', $status['color'], $model);
+        }
+    }
 }

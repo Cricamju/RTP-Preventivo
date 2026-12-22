@@ -38,23 +38,23 @@ $autorizacionesPreviasOrden = $esEdicionOrden && is_array($contextoEdicionOrden[
 
 $km_odo_num = normalizarKilometrajePHP($km_odo);
 $km_mant_num = normalizarKilometrajePHP($km_mant);
-$km_acum_num = $km_odo_num !== null && $km_mant_num !== null && $km_odo_num >= $km_mant_num
-    ? round($km_odo_num - $km_mant_num, 2)
-    : null;
+$km_acum_num = calcularKmAcumuladoMantenimientoPHP($km_odo_num, $km_mant_num);
+$kmAcumEstimado = $km_odo_num !== null && $km_mant_num === null && $km_acum_num !== null;
 $km_acum = $km_acum_num;
 $datosMantenimientoDisponibles = $km_acum_num !== null;
+$pdoCatalogo = isset($pdo) && $pdo instanceof PDO ? $pdo : null;
 $estadoMantenimiento = calcularSemaforoMantenimientoPHP(
     $km_acum_num,
     $modelo_unidad,
     $datosMantenimientoDisponibles,
-    $pdo,
+    $pdoCatalogo,
     $economico
 );
 $servicio_sugerido = $estadoMantenimiento['disponible']
     ? $estadoMantenimiento['servicioTexto']
-    : 'No disponible';
+    : 'Datos no disponibles o sin registrar';
 $color_semaforo = $estadoMantenimiento['color'];
-$pdfManual = obtenerPerfilMantenimientoPHP($modelo_unidad, $pdo, $economico)['manual'] ?? null;
+$pdfManual = obtenerPerfilMantenimientoPHP($modelo_unidad, $pdoCatalogo, $economico)['manual'] ?? null;
 $km_odo_display = $km_odo_num !== null ? number_format($km_odo_num, 1, '.', ',') : 'N/A';
 
 $colorHex = '#9ca3af';
@@ -74,14 +74,44 @@ if ($color_semaforo === 'verde') {
 $catalogoMantenimiento = rtpMaintenanceCatalogForModel((string) $modelo_unidad, (string) $economico);
 $gruposMantenimiento = $catalogoMantenimiento['grupos'];
 $letrasProgramadas = $estadoMantenimiento['disponible'] && $estadoMantenimiento['metaKm'] !== null
-    ? obtenerCombinacionServiciosPHP($estadoMantenimiento['metaKm'], $modelo_unidad, $pdo, $economico)['letras']
+    ? obtenerCombinacionServiciosPHP(
+        $estadoMantenimiento['metaKm'],
+        $modelo_unidad,
+        $pdoCatalogo,
+        $economico
+    )['letras']
     : [];
+$perfilGsp = obtenerPerfilMantenimientoPHP($modelo_unidad, $pdoCatalogo, $economico);
+$catalogLetterGspMap = rtpMaintenanceCatalogLetterGspMap(
+    $gruposMantenimiento,
+    $perfilGsp['servicios'] ?? []
+);
+$letrasCatalogoProgramadas = rtpMaintenanceScheduledCatalogLetters(
+    $catalogLetterGspMap,
+    $letrasProgramadas
+);
+if (!$catalogoMantenimiento['disponible']) {
+    $refaccionesAsignadasTexto = 'Sin catálogo';
+    $refaccionesAsignadasDetalle = 'No disponible para este modelo';
+} elseif (!$estadoMantenimiento['disponible']) {
+    $refaccionesAsignadasTexto = 'Sin datos';
+    $refaccionesAsignadasDetalle = 'GSP o kilometraje no disponible';
+} elseif ($letrasCatalogoProgramadas) {
+    $refaccionesAsignadasTexto = implode(' + ', $letrasCatalogoProgramadas);
+    $refaccionesAsignadasDetalle = 'Grupos del catálogo';
+} elseif ($letrasProgramadas) {
+    $refaccionesAsignadasTexto = 'Sin coincidencia';
+    $refaccionesAsignadasDetalle = 'No hay grupo con ese kilometraje';
+} else {
+    $refaccionesAsignadasTexto = 'Sin asignación';
+    $refaccionesAsignadasDetalle = 'No hay servicio programado';
+}
 $letrasMantenimiento = $catalogoMantenimiento['disponible']
     ? rtpMaintenanceLettersForModel((string) $modelo_unidad, (string) $economico)
     : [];
-usort($letrasMantenimiento, static function ($left, $right) use ($letrasProgramadas) {
-    $leftScheduled = in_array($left, $letrasProgramadas, true);
-    $rightScheduled = in_array($right, $letrasProgramadas, true);
+usort($letrasMantenimiento, static function ($left, $right) use ($letrasCatalogoProgramadas) {
+    $leftScheduled = in_array($left, $letrasCatalogoProgramadas, true);
+    $rightScheduled = in_array($right, $letrasCatalogoProgramadas, true);
     if ($leftScheduled !== $rightScheduled) {
         return $leftScheduled ? -1 : 1;
     }
@@ -120,6 +150,7 @@ $_SESSION['maintenance_order_forms'][$formTokenMantenimiento] = [
     'dias' => (string) $dias,
     'letters' => $letrasMantenimiento,
     'scheduled_letters' => $letrasProgramadas,
+    'scheduled_catalog_letters' => $letrasCatalogoProgramadas,
     'catalog_letters' => array_column($gruposMantenimiento, 'letra'),
     'authorized_letters' => $autorizacionesPreviasOrden,
     'is_edit' => $esEdicionOrden,
@@ -137,7 +168,7 @@ $formatCatalogNumber = static function ($value, int $decimals = 0): string {
         : (string) $value;
 };
 ?>
-<link rel="stylesheet" href="/static/css/modulos/generar_orden_reparacion.css?v=1.7">
+<link rel="stylesheet" href="/static/css/modulos/generar_orden_reparacion.css?v=2.3">
 
 <style>
     #btn-volver-dinamico {
@@ -207,12 +238,13 @@ $formatCatalogNumber = static function ($value, int $decimals = 0): string {
             <div class="table-responsive">
                 <table class="doc-table" style="width: 100%; border-collapse: collapse; text-align: center; font-size: 0.85rem;">
                     <colgroup>
-                        <col style="width: 8%;">
-                        <col style="width: 8%;">
-                        <col style="width: 28%;">
+                        <col style="width: 7%;">
+                        <col style="width: 7%;">
+                        <col style="width: 25%;">
+                        <col style="width: 12%;">
                         <col style="width: 13%;">
-                        <col style="width: 15%;">
-                        <col style="width: 28%;">
+                        <col style="width: 22%;">
+                        <col style="width: 14%;">
                     </colgroup>
                     <thead>
                         <tr style="background: rgba(0,0,0,0.2); border-bottom: 1px solid rgba(255,255,255,0.1);">
@@ -222,6 +254,7 @@ $formatCatalogNumber = static function ($value, int $decimals = 0): string {
                             <th style="padding: 8px; text-align: center;">FECHA ODÓMETRO</th>
                             <th style="padding: 8px; text-align: center;">KILOMETRAJE [Km]</th>
                             <th style="padding: 8px; text-align: center;">SERVICIO SUGERIDO</th>
+                            <th style="padding: 8px; text-align: center;">REFACCIONES ASIGNADAS</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -242,9 +275,18 @@ $formatCatalogNumber = static function ($value, int $decimals = 0): string {
                                         <?php else: ?>
                                             <small>Servicio preventivo calculado para esta unidad.</small>
                                         <?php endif; ?>
+                                        <?php if ($kmAcumEstimado): ?>
+                                            <small>Estimado con el odómetro actual: no hay mantenimiento previo registrado.</small>
+                                        <?php endif; ?>
                                     <?php else: ?>
                                         <small>Servicio no disponible con los datos actuales del modelo u odómetro.</small>
                                     <?php endif; ?>
+                                </div>
+                            </td>
+                            <td data-label="Refacciones asignadas" style="padding: 8px;">
+                                <div class="parts-summary-card<?php echo $letrasCatalogoProgramadas ? '' : ' is-empty'; ?>">
+                                    <strong><?php echo htmlspecialchars($refaccionesAsignadasTexto); ?></strong>
+                                    <small><?php echo htmlspecialchars($refaccionesAsignadasDetalle); ?></small>
                                 </div>
                             </td>
                         </tr>
@@ -285,11 +327,14 @@ $formatCatalogNumber = static function ($value, int $decimals = 0): string {
                             <?php endif; ?>
                         </div>
                         <div class="maintenance-bulk-actions">
-                            <button type="button" class="maintenance-bulk-button" data-maintenance-select-assigned>
-                                Marcar asignados
+                            <button type="button" class="maintenance-bulk-button secondary" data-maintenance-collapse-all>
+                                Cerrar menús
                             </button>
                             <button type="button" class="maintenance-bulk-button secondary" data-maintenance-clear>
                                 Desmarcar todas
+                            </button>
+                            <button type="button" class="maintenance-bulk-button" data-maintenance-select-assigned>
+                                Marcar asignados
                             </button>
                         </div>
                     </div>
@@ -306,13 +351,14 @@ $formatCatalogNumber = static function ($value, int $decimals = 0): string {
                         </div>
                     <?php else: ?>
                         <p class="maintenance-selection-help">
-                            Las letras programadas aparecen primero. Para elegir otra letra se requiere autorización administrativa.
+                            Las refacciones se relacionan con el GSP por kilometraje exacto; se muestran primero las que corresponden al semáforo. Las demás requieren autorización administrativa.
                         </p>
                         <div class="maintenance-accordion-list" data-maintenance-accordion>
                             <?php foreach ($letrasMantenimiento as $letraMantenimiento):
                                 $grupo = $gruposPorLetra[$letraMantenimiento] ?? null;
                                 $tieneItems = $grupo !== null && !empty($grupo['items']);
-                                $letraProgramada = in_array($letraMantenimiento, $letrasProgramadas, true);
+                                $letrasGspEquivalentes = $catalogLetterGspMap[$letraMantenimiento] ?? [];
+                                $letraProgramada = in_array($letraMantenimiento, $letrasCatalogoProgramadas, true);
                                 $autorizadaPreviamente = isset($autorizacionesPreviasOrden[$letraMantenimiento]);
                                 $panelId = 'maintenance-letter-' . strtolower($letraMantenimiento);
                             ?>
@@ -328,19 +374,26 @@ $formatCatalogNumber = static function ($value, int $decimals = 0): string {
                                             aria-expanded="false"
                                             aria-controls="<?php echo htmlspecialchars($panelId); ?>"
                                         >
-                                            <span class="maintenance-letter-name">Servicio <?php echo htmlspecialchars($letraMantenimiento); ?></span>
+                                            <span class="maintenance-letter-service">
+                                                Servicio <?php echo htmlspecialchars($letraMantenimiento); ?>
+                                            </span>
+                                            <span class="maintenance-letter-gsp">
+                                                <?php echo $letrasGspEquivalentes
+                                                    ? 'GSP ' . htmlspecialchars(implode(' + ', $letrasGspEquivalentes))
+                                                    : 'Sin GSP equivalente'; ?>
+                                            </span>
                                             <span class="maintenance-letter-meta">
                                                 <?php if ($letraProgramada): ?>
-                                                    Programado
+                                                    Estado: Programado
                                                 <?php elseif ($autorizadaPreviamente): ?>
-                                                    Autorización previa
+                                                    Estado: Autorización previa
                                                 <?php elseif ($tieneItems): ?>
-                                                    Requiere autorización
+                                                    Estado: Requiere autorización
                                                 <?php else: ?>
-                                                    Información no disponible
+                                                    Estado: Sin datos
                                                 <?php endif; ?>
                                             </span>
-                                            <span class="maintenance-selected-count" aria-live="polite">0 seleccionadas</span>
+                                            <span class="maintenance-selected-count" aria-live="polite">Seleccionadas: 0</span>
                                             <span class="maintenance-letter-chevron" aria-hidden="true">⌄</span>
                                         </button>
                                     </h4>
@@ -477,9 +530,24 @@ $formatCatalogNumber = static function ($value, int $decimals = 0): string {
                                 data-clear-pending-unit="<?php echo htmlspecialchars((string) $economico); ?>"
                             <?php endif; ?>
                         >Cancelar</a>
-                        <button type="submit" class="btn-action-save">
-                            <?php echo $esEdicionOrden ? '💾 Actualizar Orden' : '💾 Salvar Orden'; ?>
-                        </button>
+                        <div class="order-submit-actions">
+                            <?php if ($pdfManual !== null): ?>
+                                <a
+                                    href="/assets/pdfs_gsp/<?php echo rawurlencode($pdfManual); ?>"
+                                    class="btn-gsp-print"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title="Abrir e imprimir el GSP asociado a esta unidad"
+                                >🖨️ Imprimir GSP</a>
+                            <?php else: ?>
+                                <button type="button" class="btn-gsp-print" disabled title="No hay un GSP registrado para este modelo">
+                                    GSP no disponible
+                                </button>
+                            <?php endif; ?>
+                            <button type="submit" class="btn-action-save">
+                                <?php echo $esEdicionOrden ? '💾 Actualizar Orden' : '💾 Salvar Orden'; ?>
+                            </button>
+                        </div>
                     </div>
                 </div>
             </form>
@@ -489,4 +557,4 @@ $formatCatalogNumber = static function ($value, int $decimals = 0): string {
 </div>
 
 <!-- Script independiente exclusivo para esta vista -->
-<script src="/static/js/modulos/generar_orden_reparacion.js?v=1.7"></script>
+<script src="/static/js/modulos/generar_orden_reparacion.js?v=1.8"></script>

@@ -1,5 +1,6 @@
-=<?php
+<?php
 require_once __DIR__ . '/../../helpers/semaforo_helper.php';
+require_once __DIR__ . '/../../helpers/mantenimiento_catalogo.php';
 
 class OdometroController {
     private $pdo;
@@ -130,7 +131,6 @@ class OdometroController {
                             ELSE 'RTP'
                         END AS servicio,
                         u.pv_eco::text AS economico,
-
                         TRIM(CONCAT_WS(' ', 
                             m.marca_nombre, 
                             NULLIF(mcc.modelo_chasis, 'PENDIENTE'), 
@@ -141,7 +141,6 @@ class OdometroController {
                         NULL::text AS pvo_marca,
                         NULL::smallint AS pvo_modelo,
                         NULL::text AS modelo_catalogo,
-
                         COALESCE(TO_CHAR(u.pv_fecha_alta, 'YYYY-MM-DD'), '') AS fecha_alta,
                         COALESCE(TO_CHAR(odo.fecha_odo, 'YYYY-MM-DD'), '') AS \"fechaActual\",
                         odo.km_odo AS \"kmActual\",
@@ -193,6 +192,7 @@ class OdometroController {
                 }
             }
 
+            $catalogoDisponiblePorModelo = [];
             foreach ($autobuses as &$autobus) {
                 $ecoId = (int) $autobus['id'];
                 if (isset($catalogoUnidades[$ecoId])) {
@@ -210,21 +210,31 @@ class OdometroController {
                     $autobus['modelo_catalogo'] = $cat['modelo_catalogo'];
                 }
 
-                $datosDisponibles = is_numeric($autobus['kmActual'])
-                    && is_numeric($autobus['kmMant'])
-                    && (float) $autobus['kmActual'] >= (float) $autobus['kmMant'];
-
+                $claveModelo = strtolower(trim((string) $autobus['modelo']));
+                if (!array_key_exists($claveModelo, $catalogoDisponiblePorModelo)) {
+                    $catalogoDisponiblePorModelo[$claveModelo] = rtpMaintenanceCatalogForModel(
+                        (string) $autobus['modelo']
+                    )['disponible'];
+                }
+                $autobus['catalogoRefaccionesDisponible'] = $catalogoDisponiblePorModelo[$claveModelo];
+                $autobus['kmAcum'] = calcularKmAcumuladoMantenimientoPHP(
+                    $autobus['kmActual'],
+                    $autobus['kmMant']
+                );
+                $datosDisponibles = $autobus['kmAcum'] !== null;
+                $autobus['kmAcumEstimado'] = $datosDisponibles
+                    && normalizarKilometrajePHP($autobus['kmMant']) === null;
                 $autobus['mantenimientoDisponible'] = $datosDisponibles;
                 $autobus['perfilMantenimiento'] = obtenerPerfilMantenimientoPHP(
                     $autobus['modelo'],
-                    $this->pdo,
+                    $this->pdoCatalogo,
                     $autobus['id']
                 );
                 $autobus['estadoMant'] = calcularSemaforoMantenimientoPHP(
                     $autobus['kmAcum'],
                     $autobus['modelo'],
                     $datosDisponibles,
-                    $this->pdo,
+                    $this->pdoCatalogo,
                     $autobus['id']
                 );
             }
@@ -233,7 +243,7 @@ class OdometroController {
             echo json_encode([
                 "status" => "success",
                 "total" => count($autobuses),
-                "catalogoMantenimiento" => obtenerCatalogoMantenimientoPHP($this->pdo),
+                "catalogoMantenimiento" => obtenerCatalogoMantenimientoPHP($this->pdoCatalogo),
                 "data" => $autobuses
             ]);
             exit;

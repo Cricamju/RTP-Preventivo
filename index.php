@@ -115,6 +115,12 @@ switch ($requestUri) {
     case '/ordenes-reparacion':
     case '/correctivo':
         if (!isset($_SESSION['rol'])) { header("Location: /"); exit; }
+        if (!isset($_SESSION['delete_order_csrf_token'])
+            || !is_string($_SESSION['delete_order_csrf_token'])
+            || $_SESSION['delete_order_csrf_token'] === '') {
+            $_SESSION['delete_order_csrf_token'] = bin2hex(random_bytes(32));
+        }
+        $deleteOrderCsrfToken = $_SESSION['delete_order_csrf_token'];
         $puede_seleccionar_modulo = rtpCanSelectAnyModule();
         $modulo_asignado = rtpNormalizeModuleId($_SESSION['modulo_usuario'] ?? '');
         $moduloActivo = $puede_seleccionar_modulo
@@ -356,7 +362,7 @@ switch ($requestUri) {
             echo json_encode(['status' => 'error', 'mensaje' => 'La letra solicitada no está disponible para esta unidad.']);
             exit;
         }
-        if (in_array($letter, $formContext['scheduled_letters'] ?? [], true)) {
+        if (in_array($letter, $formContext['scheduled_catalog_letters'] ?? [], true)) {
             echo json_encode(['status' => 'success', 'mensaje' => 'El mantenimiento ya está programado.']);
             exit;
         }
@@ -494,23 +500,44 @@ switch ($requestUri) {
 
         $kmOdo = normalizarKilometrajePHP($contextoActualUnidad['km_odo']);
         $kmMant = normalizarKilometrajePHP($contextoActualUnidad['km_mant']);
-        $datosMantenimientoDisponibles = $kmOdo !== null && $kmMant !== null && $kmOdo >= $kmMant;
-        $kmAcum = $datosMantenimientoDisponibles ? round($kmOdo - $kmMant, 2) : null;
+        $kmAcum = calcularKmAcumuladoMantenimientoPHP($kmOdo, $kmMant);
+        $datosMantenimientoDisponibles = $kmAcum !== null;
         $semaforoInfo = calcularSemaforoMantenimientoPHP(
             $kmAcum,
             (string) $contextoActualUnidad['modelo'],
-            $datosMantenimientoDisponibles
+            $datosMantenimientoDisponibles,
+            $pdo,
+            $formContext['economico']
         );
         $letrasProgramadasActuales = $semaforoInfo['disponible'] && $semaforoInfo['metaKm'] !== null
             ? obtenerCombinacionServiciosPHP(
                 $semaforoInfo['metaKm'],
-                (string) $contextoActualUnidad['modelo']
+                (string) $contextoActualUnidad['modelo'],
+                $pdo,
+                $formContext['economico']
             )['letras']
             : [];
+        $catalogoActual = rtpMaintenanceCatalogForModel(
+            (string) $contextoActualUnidad['modelo'],
+            (string) $formContext['economico']
+        );
+        $perfilGspActual = obtenerPerfilMantenimientoPHP(
+            (string) $contextoActualUnidad['modelo'],
+            $pdo,
+            $formContext['economico']
+        );
+        $mapaCatalogoGspActual = rtpMaintenanceCatalogLetterGspMap(
+            $catalogoActual['grupos'],
+            $perfilGspActual['servicios'] ?? []
+        );
+        $letrasCatalogoProgramadasActuales = rtpMaintenanceScheduledCatalogLetters(
+            $mapaCatalogoGspActual,
+            $letrasProgramadasActuales
+        );
         $authorizedBy = [];
         foreach ($selectedParts as $part) {
             $letter = $part['letra'];
-            if (in_array($letter, $letrasProgramadasActuales, true)) {
+            if (in_array($letter, $letrasCatalogoProgramadasActuales, true)) {
                 continue;
             }
             $authorizedUsername = $formContext['authorized_letters'][$letter] ?? null;
@@ -601,23 +628,68 @@ switch ($requestUri) {
         exit;
 
     case '/eliminar-orden':
-        if (isset($_GET['eco'])) {
-            $ecoAEliminar = $_GET['eco'];
-            $moduloOrdenPermitida = null;
-            foreach (rtpListRepairOrders() as $orden) {
-                if ($orden['economico'] === $ecoAEliminar
-                    && rtpUserCanAccessModule($orden['modulo'] ?? '')) {
-                    $moduloOrdenPermitida = rtpNormalizeModuleId($orden['modulo']);
-                    break;
-                }
-            }
-            if ($moduloOrdenPermitida !== null) {
-                rtpDeleteRepairOrder($ecoAEliminar, $moduloOrdenPermitida);
-            } else {
-                http_response_code(403);
+        if (!isset($_SESSION['rol'])) {
+            header('Location: /');
+            exit;
+        }
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            http_response_code(405);
+            header('Allow: POST');
+            exit('Método no permitido.');
+        }
+
+        $csrfToken = $_POST['csrf_token'] ?? '';
+        if (!is_string($csrfToken)
+            || !isset($_SESSION['delete_order_csrf_token'])
+            || !is_string($_SESSION['delete_order_csrf_token'])
+            || !hash_equals($_SESSION['delete_order_csrf_token'], $csrfToken)) {
+            http_response_code(403);
+            exit('La sesión expiró. Recarga la página e intenta de nuevo.');
+        }
+
+        $ecoAEliminar = $_POST['eco'] ?? '';
+        if (!is_string($ecoAEliminar) || !ctype_digit($ecoAEliminar)) {
+            http_response_code(400);
+            exit('El económico de la orden no es válido.');
+        }
+
+        $moduloOrdenPermitida = null;
+        foreach (rtpListRepairOrders() as $orden) {
+            if ((string) $orden['economico'] === $ecoAEliminar
+                && rtpUserCanAccessModule($orden['modulo'] ?? '')) {
+                $moduloOrdenPermitida = rtpNormalizeModuleId($orden['modulo']);
+                break;
             }
         }
-        header("Location: /ordenes-reparacion");
+        if ($moduloOrdenPermitida === null) {
+            http_response_code(403);
+            exit('No tienes permiso para eliminar esta orden.');
+        }
+
+        $_SESSION['filtro_modulo_ordenes'] = $moduloOrdenPermitida;
+        try {
+            rtpDeleteRepairOrder($ecoAEliminar, $moduloOrdenPermitida);
+            $_SESSION['flash_message'] = '✅ Orden cancelada. La unidad regresó al Control de Odómetros.';
+            $_SESSION['flash_type'] = 'success';
+            $odometroUrl = '/odometro?' . http_build_query([
+                'modulo' => $moduloOrdenPermitida,
+                'orden_eliminada' => $ecoAEliminar,
+            ]);
+            header('Location: ' . $odometroUrl);
+            exit;
+        } catch (DomainException $e) {
+            $_SESSION['flash_message'] = '⚠️ ' . $e->getMessage();
+            $_SESSION['flash_type'] = 'error';
+        } catch (PDOException $e) {
+            error_log('Error al cancelar una orden de reparación: ' . $e->getMessage());
+            $_SESSION['flash_message'] = '⚠️ No fue posible cancelar la orden. Intenta de nuevo.';
+            $_SESSION['flash_type'] = 'error';
+        } catch (RuntimeException $e) {
+            error_log('Error al cancelar una orden de reparación: ' . $e->getMessage());
+            $_SESSION['flash_message'] = '⚠️ No fue posible cancelar la orden. Intenta de nuevo.';
+            $_SESSION['flash_type'] = 'error';
+        }
+        header('Location: /ordenes-reparacion');
         exit;
 
         case '/api/odometro':

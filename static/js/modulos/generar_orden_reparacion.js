@@ -116,7 +116,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const selectedCount = section.querySelectorAll('[data-maintenance-item]:checked').length;
         const countLabel = section.querySelector('.maintenance-selected-count');
         if (countLabel) {
-            countLabel.textContent = `${selectedCount} seleccionada${selectedCount === 1 ? '' : 's'}`;
+            countLabel.textContent = `Seleccionadas: ${selectedCount}`;
         }
         if (selectedCount > 0) {
             setExpanded(section, true);
@@ -185,6 +185,10 @@ document.addEventListener('DOMContentLoaded', function() {
             checkbox.checked = false;
             checkbox.dispatchEvent(new Event('change', { bubbles: true }));
         });
+    });
+
+    formOrden.querySelector('[data-maintenance-collapse-all]')?.addEventListener('click', () => {
+        maintenanceSections.forEach((section) => setExpanded(section, false));
     });
 
     formOrden.querySelector('[data-maintenance-admin-cancel]')?.addEventListener('click', () => {

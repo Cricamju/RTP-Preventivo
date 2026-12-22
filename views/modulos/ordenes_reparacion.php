@@ -6,8 +6,9 @@ require_once __DIR__ . '/../../helpers/semaforo_helper.php';
 <link rel="stylesheet" href="/static/css/components/table/master-table-layout.css?v=14.0">
 <link rel="stylesheet" href="/static/css/components/table/data-table.css?v=14.0">
 <link rel="stylesheet" href="/static/css/components/table/pagination-fab.css?v=7.0">
-<link rel="stylesheet" href="/static/css/modulos/ordenes_reparacion.css?v=8.4">
+<link rel="stylesheet" href="/static/css/modulos/ordenes_reparacion.css?v=8.6">
 
+<input type="hidden" id="delete-order-csrf-token" value="<?php echo htmlspecialchars((string) ($deleteOrderCsrfToken ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
 <div class="module-sticky-header ordenes-module-header" id="sticky-panel">
     <div class="header-content-inline">
         <div class="inline-title">
@@ -125,9 +126,16 @@ require_once __DIR__ . '/../../helpers/semaforo_helper.php';
             <tbody id="body-ordenes">
                 <?php if (!empty($ordenes)): ?>
                     <?php foreach ($ordenes as $index => $ord): 
-                        $perfilMantenimiento = obtenerPerfilMantenimientoPHP($ord['modelo']);
+                        $perfilMantenimiento = obtenerPerfilMantenimientoPHP(
+                            $ord['modelo'],
+                            isset($pdo) && $pdo instanceof PDO ? $pdo : null,
+                            $ord['economico']
+                        );
                         $pdfFile = $perfilMantenimiento['manual'] ?? null;
                         $colorClass = $ord['color'] ?? 'verde';
+                        $tipoServicioEtiqueta = $ord['tipo_servicio'] === 'Datos no disponibles o sin registrar'
+                            ? 'Sin datos'
+                            : $ord['tipo_servicio'];
                         $servicioEsMetrobus = ($ord['servicio'] ?? 'RTP') === 'METROBUS';
                         $servicioEtiqueta = $servicioEsMetrobus ? 'Metrobús' : 'RTP';
                         $servicioLogo = $servicioEsMetrobus
@@ -155,9 +163,9 @@ require_once __DIR__ . '/../../helpers/semaforo_helper.php';
                             <td class="order-numeric-cell" style="text-align: center; font-weight: bold;"><?php echo htmlspecialchars($ord['dias']); ?></td>
                             <td class="order-numeric-cell" style="text-align: center;"><span style="color: #ef4444; font-weight: bold;"><?php echo htmlspecialchars($ord['no_orden']); ?></span></td>
                             <td class="order-date-cell" style="text-align: center;"><?php echo htmlspecialchars($ord['fecha_alta']); ?></td>
-                            <td style="text-align: center;">
-                                <span class="semaforo-badge-cell <?php echo $colorClass; ?>">
-                                    <?php echo htmlspecialchars($ord['tipo_servicio']); ?>
+                            <td class="order-maintenance-type-cell" style="text-align: center;">
+                                <span class="semaforo-badge-cell order-maintenance-type-badge <?php echo $colorClass; ?>">
+                                    <?php echo htmlspecialchars($tipoServicioEtiqueta); ?>
                                 </span>
                             </td>
                             <td class="order-action-cell order-print-actions">
@@ -172,7 +180,7 @@ require_once __DIR__ . '/../../helpers/semaforo_helper.php';
                                 <a href="<?php echo htmlspecialchars($editUrl, ENT_QUOTES, 'UTF-8'); ?>" class="btn-action-icon" title="Editar Orden" aria-label="Editar Orden">✏️</a>
                             </td>
                             <td class="order-action-cell">
-                                <button onclick="eliminarOrden('<?php echo $ord['economico']; ?>')" class="btn-action-icon delete" title="Eliminar y devolver al Odómetro">🗑️</button>
+                                <button onclick="eliminarOrden('<?php echo $ord['economico']; ?>')" class="btn-action-icon delete" title="Cancelar y devolver al Odómetro">🗑️</button>
                             </td>
                             <td class="order-action-cell"><button onclick="toggleEstadoMant('<?php echo $ord['economico']; ?>')" class="btn-action-icon" title="Entrada / Salida Mantenimiento" aria-label="Entrada / Salida Mantenimiento">🔄</button></td>
                         </tr>
@@ -313,7 +321,7 @@ require_once __DIR__ . '/../../helpers/semaforo_helper.php';
     // 🟢 Confirmación con Toast Bloqueante en lugar de confirm() nativo
     function eliminarOrden(economico) {
         showToast(
-            `⚠️ ¿Estás seguro de eliminar la orden del económico <b>${economico}</b>?<br>La unidad regresará al odómetro con su estatus original.`,
+            `⚠️ ¿Estás seguro de cancelar la orden del económico <b>${economico}</b>?<br>La unidad regresará al odómetro; la orden se conservará en el historial.`,
             'error',
             0,
             [
@@ -326,15 +334,24 @@ require_once __DIR__ . '/../../helpers/semaforo_helper.php';
                     text: '✅ Palomita',
                     class: 'btn-primary',
                     callback: (close) => {
-                        try {
-                            let enReparacion = JSON.parse(localStorage.getItem('rtp_unidades_en_reparacion')) || [];
-                            enReparacion = enReparacion.filter(eco => eco !== economico);
-                            localStorage.setItem('rtp_unidades_en_reparacion', JSON.stringify(enReparacion));
-                        } catch(e) {
-                            console.error("Error al actualizar localStorage:", e);
-                        }
                         close();
-                        window.location.href = `/eliminar-orden?eco=${encodeURIComponent(economico)}`;
+                        const form = document.createElement('form');
+                        form.method = 'POST';
+                        form.action = '/eliminar-orden';
+
+                        [
+                            ['eco', economico],
+                            ['csrf_token', document.getElementById('delete-order-csrf-token')?.value || '']
+                        ].forEach(([name, value]) => {
+                            const input = document.createElement('input');
+                            input.type = 'hidden';
+                            input.name = name;
+                            input.value = value;
+                            form.appendChild(input);
+                        });
+
+                        document.body.appendChild(form);
+                        form.submit();
                     }
                 }
             ],

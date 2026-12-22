@@ -125,3 +125,4 @@ window.RtpMaintenanceStatus = (() => {
 
     return { calculate, createCell, getProfile };
 })();
+
