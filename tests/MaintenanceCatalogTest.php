@@ -35,6 +35,43 @@ final class MaintenanceCatalogTest extends TestCase
         self::assertSame('30 000 Km', $parts[1]['kilometraje']);
     }
 
+    public function testCatalogGroupsMapToGspByExactKilometerIntervalAndScheduledCombination(): void
+    {
+        $groups = [
+            ['letra' => 'A', 'kilometraje' => '10 000 Km'],
+            ['letra' => 'B', 'kilometraje' => '15 000 Km'],
+            ['letra' => 'C', 'kilometraje' => '20 000 Km'],
+            ['letra' => 'D', 'kilometraje' => '25 000 Km'],
+        ];
+        $gspIntervals = ['A' => 5000, 'B' => 10000, 'C' => 15000, 'D' => 20000];
+        $map = rtpMaintenanceCatalogLetterGspMap($groups, $gspIntervals);
+
+        self::assertSame([
+            'A' => ['B'],
+            'B' => ['C'],
+            'C' => ['D'],
+        ], $map);
+        self::assertSame(
+            ['A', 'C'],
+            rtpMaintenanceScheduledCatalogLetters($map, ['A', 'B', 'D'])
+        );
+    }
+
+    public function testMercedesTorinoCatalogAIsNotMistakenForGspA(): void
+    {
+        $catalog = rtpMaintenanceCatalogForModel('MERCEDES BENZ 1423/51 TORINO 2002');
+        $profile = obtenerPerfilMantenimientoPHP('MERCEDES BENZ 1423/51 TORINO 2002');
+        $map = rtpMaintenanceCatalogLetterGspMap(
+            $catalog['grupos'],
+            $profile['servicios']
+        );
+
+        self::assertSame(['B'], $map['A']);
+        self::assertSame(['A'], rtpMaintenanceScheduledCatalogLetters($map, ['A', 'B']));
+        self::assertSame([], rtpMaintenanceScheduledCatalogLetters($map, ['A']));
+        self::assertSame(['A'], rtpMaintenanceScheduledCatalogLetters($map, ['B']));
+    }
+
     public function testUnknownOrMalformedPartIdsAreRejected(): void
     {
         $this->expectException(InvalidArgumentException::class);

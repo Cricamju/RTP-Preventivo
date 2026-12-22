@@ -26,41 +26,47 @@ El cálculo asume que el último mantenimiento registrado es correcto. Cuando se
 
 Por eso pueden aparecer varias letras juntas. Por ejemplo, en el GSP MASA G12R, A es 12,000 km y C es 36,000 km. A los 36,000 km corresponden **A + C**: el hito de 36,000 también es múltiplo del intervalo de A.
 
-## Intervalos leídos de los GSP
+## Intervalos GSP y grupos del catálogo
 
-Todos los intervalos siguientes están en kilómetros y los PDF legibles indican una tolerancia de ±500 km.
+Los valores de esta tabla están en miles de kilómetros. Las letras GSP vienen de los PDF; las letras del catálogo se asignan por el orden de sus grupos separados en el Excel `assets/catalog/COSTO_MERCEDES.xlsx`. Para relacionar ambas listas se comparan los kilómetros exactos, no las letras.
 
-| Modelo/familia del GSP | Archivo | Letras e hitos (miles de km) |
-|---|---|---|
-| Volvo Caio Access 2020 | `Acces2020.pdf` | A 5, B 15, C 20, D 30, E 45, F 60, G 120, H 240, I 480 |
-| Volvo articulado | `articulado.pdf` | A 15, B 30, C 45, D 60, E 120, F 180, G 240, H 480 |
-| Volvo biarticulado | `biarticulado.pdf` | A 5, B 10, C 20, D 30, E 60, F 90, G 120, H 180, I 240, J 480 |
-| Ayco Mercedes Benz Cosmopolitan | `Cosmopolitan.pdf` | A 10, B 20, C 30, D 60, E 90, F 120, G 240, H 480 |
-| Dina Linner 12 | `Dina.pdf` | A 15, B 30, C 45, D 60, E 90, F 120, G 240, H 480 |
-| MASA Bus G12R | `MASA.pdf` | A 12, B 24, C 36, D 48, E 60, F 72, G 96, H 120, I 240, J 480 |
-| Mercedes Benz Torino 2002/2004/2006/2009 | `MB_TORINO.pdf` | A 5, B 10, C 15, D 20, E 30, F 60, G 120, H 180, I 240, J 480 |
-| Volvo Torino Marcopolo 2020 | `torino_volvo.pdf` | A 5, B 15, C 20, D 30, E 45, F 60, G 120, H 240, I 480 |
-| Yutong ZK6990HGQ 2023 | `Yutong.pdf`, `yutong_2.pdf` | A 15, B 30, C 45, D 60, E 90, F 120, G 240, H 480 |
-| Volvo Procity | `procity2016.pdf` | A 5, B 15, C 20, D 30, E 45, F 60, G 120, H 240, I 480 |
+Los PDF legibles indican una tolerancia de ±500 km. En la tabla sus intervalos se expresan en miles de kilómetros para facilitar la comparación.
+
+| Modelo/familia | Archivo GSP | Letras e hitos GSP (miles de km) | Letra e hitos del catálogo de refacciones (miles de km) |
+|---|---|---|---|
+| Volvo Caio Access 2020 | `Acces2020.pdf` | A 5, B 15, C 20, D 30, E 45, F 60, G 120, H 240, I 480 | A 15, B 30, C 40, D 60, E 120, F 240, G 480 |
+| Volvo articulado | `articulado.pdf` | A 15, B 30, C 45, D 60, E 120, F 180, G 240, H 480 | Sin catálogo compatible disponible |
+| Volvo biarticulado | `biarticulado.pdf` | A 5, B 10, C 20, D 30, E 60, F 90, G 120, H 180, I 240, J 480 | Sin catálogo compatible disponible |
+| Ayco Mercedes Benz Cosmopolitan | `Cosmopolitan.pdf` | A 10, B 20, C 30, D 60, E 90, F 120, G 240, H 480 | A 10, B 20, C 30, D 60, E 90, F 120, G 240, H 480 |
+| Dina Linner 12 | `Dina.pdf` | A 15, B 30, C 45, D 60, E 90, F 120, G 240, H 480 | A 15, B 30, C 60, D 90, E 120, F 480 |
+| MASA Bus G12R | `MASA.pdf` | A 12, B 24, C 36, D 48, E 60, F 72, G 96, H 120, I 240, J 480 | Sin catálogo compatible disponible |
+| Mercedes Benz Torino 2002/2004/2006/2009 | `MB_TORINO.pdf` | A 5, B 10, C 15, D 20, E 30, F 60, G 120, H 180, I 240, J 480 | A 10, B 15, C 20, D 30, E 60, F 120, G 180, H 480 |
+| Volvo Torino Marcopolo 2020 | `torino_volvo.pdf` | A 5, B 15, C 20, D 30, E 45, F 60, G 120, H 240, I 480 | A 15, B 30, C 40, D 60, E 120, F 240, G 480 |
+| Yutong ZK6990HGQ 2023 | `Yutong.pdf`, `yutong_2.pdf` | A 15, B 30, C 45, D 60, E 90, F 120, G 240, H 480 | A 15, B 30, C 45, D 60, E 90, F 120, G 240, H 480 |
+| Volvo Procity | `procity2016.pdf` | A 5, B 15, C 20, D 30, E 45, F 60, G 120, H 240, I 480 | A 15, B 30, C 40, D 60, E 120, F 240, G 480 |
 
 Los dos GSP de Yutong muestran los mismos intervalos; el perfil del sistema enlaza la versión `yutong_2.pdf`.
 
-## Ejemplo calculado de cada GSP
+En las familias articulado, biarticulado y MASA G12R no hay una hoja compatible en el catálogo actual, así que no se debe inventar una correspondencia ni habilitar refacciones automáticamente. Algunos intervalos del catálogo tampoco existen en el GSP de esa familia; esos grupos no coinciden con ninguna letra GSP y requieren autorización si se necesitan.
 
-En cada ejemplo faltan 300 km para el hito indicado, así que el color es amarillo. Las letras son las que corresponden al hito, no solamente a la letra cuyo número aparece primero.
+## Ejemplos: del kilometraje al GSP y al catálogo
 
-| Modelo/familia | Ejemplo de K | Hito elegido y distancia | Operación para obtener las letras | Resultado |
+En cada ejemplo faltan 300 km para el hito indicado, así que el color es amarillo. La operación primero obtiene las letras GSP que vencen en ese hito. Después, busca los grupos del catálogo cuyo kilometraje sea exactamente igual al intervalo de una de esas letras GSP. “Sin catálogo” significa que no hay una hoja compatible para hacer ese cruce.
+
+| Modelo/familia | Ejemplo de K | Hito elegido y distancia | Operación para obtener las letras | Resultado GSP y catálogo |
 |---|---:|---|---|---|
-| Volvo Caio Access 2020 | 14,700 | 15,000; faltan 300 km | 15,000 ÷ 5,000 = 3 → A; 15,000 ÷ 15,000 = 1 → B | **A + B**, amarillo |
-| Volvo articulado | 44,700 | 45,000; faltan 300 km | 45,000 ÷ 15,000 = 3 → A; 45,000 ÷ 45,000 = 1 → C | **A + C**, amarillo |
-| Volvo biarticulado | 29,700 | 30,000; faltan 300 km | 30,000 ÷ 5,000 = 6 → A; ÷ 10,000 = 3 → B; ÷ 30,000 = 1 → D | **A + B + D**, amarillo |
-| Ayco Mercedes Benz Cosmopolitan | 29,700 | 30,000; faltan 300 km | 30,000 ÷ 10,000 = 3 → A; 30,000 ÷ 30,000 = 1 → C | **A + C**, amarillo |
-| Dina Linner 12 | 59,700 | 60,000; faltan 300 km | 60,000 ÷ 15,000 = 4 → A; ÷ 30,000 = 2 → B; ÷ 60,000 = 1 → D | **A + B + D**, amarillo |
-| MASA Bus G12R | 35,700 | 36,000; faltan 300 km | 36,000 ÷ 12,000 = 3 → A; 36,000 ÷ 36,000 = 1 → C | **A + C**, amarillo |
-| Mercedes Benz Torino 2002/2004/2006/2009 | 14,700 | 15,000; faltan 300 km | 15,000 ÷ 5,000 = 3 → A; 15,000 ÷ 15,000 = 1 → C | **A + C**, amarillo |
-| Volvo Torino Marcopolo 2020 | 14,700 | 15,000; faltan 300 km | 15,000 ÷ 5,000 = 3 → A; 15,000 ÷ 15,000 = 1 → B | **A + B**, amarillo |
-| Yutong ZK6990HGQ 2023 | 59,700 | 60,000; faltan 300 km | 60,000 ÷ 15,000 = 4 → A; ÷ 30,000 = 2 → B; ÷ 60,000 = 1 → D | **A + B + D**, amarillo |
-| Volvo Procity | 14,700 | 15,000; faltan 300 km | 15,000 ÷ 5,000 = 3 → A; 15,000 ÷ 15,000 = 1 → B | **A + B**, amarillo |
+| Volvo Caio Access 2020 | 14,700 | 15,000; faltan 300 km | GSP: 15,000 ÷ 5,000 = 3 → A; ÷ 15,000 = 1 → B.<br>Catálogo: A está a 15,000 km, igual que GSP B. | GSP **A + B**, amarillo.<br>Catálogo programado **A** |
+| Volvo articulado | 44,700 | 45,000; faltan 300 km | GSP: 45,000 ÷ 15,000 = 3 → A; ÷ 45,000 = 1 → C.<br>Catálogo: no hay hoja compatible para cruzar. | GSP **A + C**, amarillo.<br>Sin catálogo |
+| Volvo biarticulado | 29,700 | 30,000; faltan 300 km | GSP: 30,000 ÷ 5,000 = 6 → A; ÷ 10,000 = 3 → B; ÷ 30,000 = 1 → D.<br>Catálogo: no hay hoja compatible para cruzar. | GSP **A + B + D**, amarillo.<br>Sin catálogo |
+| Ayco Mercedes Benz Cosmopolitan | 29,700 | 30,000; faltan 300 km | GSP: 30,000 ÷ 10,000 = 3 → A; ÷ 30,000 = 1 → C.<br>Catálogo: A (10,000 km) = GSP A; C (30,000 km) = GSP C. | GSP **A + C**, amarillo.<br>Catálogo programado **A + C** |
+| Dina Linner 12 | 59,700 | 60,000; faltan 300 km | GSP: 60,000 ÷ 15,000 = 4 → A; ÷ 30,000 = 2 → B; ÷ 60,000 = 1 → D.<br>Catálogo: A (15,000 km) = GSP A; B (30,000 km) = GSP B; C (60,000 km) = GSP D. | GSP **A + B + D**, amarillo.<br>Catálogo programado **A + B + C** |
+| MASA Bus G12R | 35,700 | 36,000; faltan 300 km | GSP: 36,000 ÷ 12,000 = 3 → A; ÷ 36,000 = 1 → C.<br>Catálogo: no hay hoja compatible para cruzar. | GSP **A + C**, amarillo.<br>Sin catálogo |
+| Mercedes Benz Torino 2002/2004/2006/2009 | 14,700 | 15,000; faltan 300 km | GSP: 15,000 ÷ 5,000 = 3 → A; ÷ 15,000 = 1 → C.<br>Catálogo: B está a 15,000 km, igual que GSP C. | GSP **A + C**, amarillo.<br>Catálogo programado **B** |
+| Volvo Torino Marcopolo 2020 | 14,700 | 15,000; faltan 300 km | GSP: 15,000 ÷ 5,000 = 3 → A; ÷ 15,000 = 1 → B.<br>Catálogo: A está a 15,000 km, igual que GSP B. | GSP **A + B**, amarillo.<br>Catálogo programado **A** |
+| Yutong ZK6990HGQ 2023 | 59,700 | 60,000; faltan 300 km | GSP: 60,000 ÷ 15,000 = 4 → A; ÷ 30,000 = 2 → B; ÷ 60,000 = 1 → D.<br>Catálogo: A (15,000 km) = GSP A; B (30,000 km) = GSP B; D (60,000 km) = GSP D. | GSP **A + B + D**, amarillo.<br>Catálogo programado **A + B + D** |
+| Volvo Procity | 14,700 | 15,000; faltan 300 km | GSP: 15,000 ÷ 5,000 = 3 → A; ÷ 15,000 = 1 → B.<br>Catálogo: A está a 15,000 km, igual que GSP B. | GSP **A + B**, amarillo.<br>Catálogo programado **A** |
+
+**“Catálogo programado” no significa que las casillas de sus piezas ya estén marcadas.** Significa que el grupo coincide con el GSP y se habilita para seleccionarlo sin autorización. El botón **Marcar asignados** selecciona las piezas disponibles de esos grupos; las letras no programadas requieren autorización administrativa.
 
 ### Ejemplo de colores con MASA G12R
 
@@ -114,3 +120,5 @@ Que una marca aparezca en un GSP no basta para reutilizar sus intervalos. Por ej
 - Si la lectura del odómetro, la del mantenimiento o la familia del modelo están mal capturadas, el semáforo también puede resultar incorrecto; por eso un caso gris debe revisarse, no interpretarse como “seguro”.
 
 La lógica está implementada en `helpers/semaforo_helper.php` y su presentación equivalente en `static/js/components/maintenance-status.js`.
+
+El kilometraje del odómetro es acumulado (o estimado con el odómetro actual cuando no hay mantenimiento previo); no se compara directamente con el número escrito en cada fila de refacciones. La tabla deja visible el proceso completo: hito → letras GSP → coincidencia exacta de intervalo → grupo del catálogo. Los grupos sin coincidencia exacta requieren autorización administrativa y no se sustituyen por un kilometraje cercano.

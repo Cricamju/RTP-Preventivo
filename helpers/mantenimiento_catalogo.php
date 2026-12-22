@@ -231,6 +231,49 @@ function rtpMaintenanceLettersForModel(string $model, ?string $economico = null)
     return $letters;
 }
 
+function rtpMaintenanceCatalogLetterGspMap(array $groups, array $gspIntervals): array
+{
+    $map = [];
+    foreach ($groups as $group) {
+        $catalogLetter = (string) ($group['letra'] ?? '');
+        $catalogKilometers = $group['kilometraje'] ?? null;
+        if ($catalogLetter === '' || $catalogKilometers === null) {
+            continue;
+        }
+
+        $normalizedKilometers = preg_replace('/[^\d,.+-]/u', '', (string) $catalogKilometers);
+        $catalogInterval = normalizarKilometrajePHP($normalizedKilometers ?? '');
+        if ($catalogInterval === null) {
+            continue;
+        }
+
+        foreach ($gspIntervals as $gspLetter => $gspInterval) {
+            if (is_numeric($gspInterval) && (float) $gspInterval === $catalogInterval) {
+                $map[$catalogLetter][] = (string) $gspLetter;
+            }
+        }
+    }
+
+    foreach ($map as &$letters) {
+        $letters = array_values(array_unique($letters));
+    }
+    unset($letters);
+
+    return $map;
+}
+
+function rtpMaintenanceScheduledCatalogLetters(array $catalogLetterGspMap, array $scheduledGspLetters): array
+{
+    $scheduled = [];
+    foreach ($catalogLetterGspMap as $catalogLetter => $gspLetters) {
+        if (array_intersect($gspLetters, $scheduledGspLetters)) {
+            $scheduled[] = (string) $catalogLetter;
+        }
+    }
+
+    return $scheduled;
+}
+
 function rtpResolveMaintenanceSelections(
     string $model,
     array $selectionIds,

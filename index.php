@@ -339,7 +339,7 @@ switch ($requestUri) {
             echo json_encode(['status' => 'error', 'mensaje' => 'La letra solicitada no está disponible para esta unidad.']);
             exit;
         }
-        if (in_array($letter, $formContext['scheduled_letters'] ?? [], true)) {
+        if (in_array($letter, $formContext['scheduled_catalog_letters'] ?? [], true)) {
             echo json_encode(['status' => 'success', 'mensaje' => 'El mantenimiento ya está programado.']);
             exit;
         }
@@ -494,10 +494,27 @@ switch ($requestUri) {
                 $formContext['economico']
             )['letras']
             : [];
+        $catalogoActual = rtpMaintenanceCatalogForModel(
+            (string) $contextoActualUnidad['modelo'],
+            (string) $formContext['economico']
+        );
+        $perfilGspActual = obtenerPerfilMantenimientoPHP(
+            (string) $contextoActualUnidad['modelo'],
+            $pdo,
+            $formContext['economico']
+        );
+        $mapaCatalogoGspActual = rtpMaintenanceCatalogLetterGspMap(
+            $catalogoActual['grupos'],
+            $perfilGspActual['servicios'] ?? []
+        );
+        $letrasCatalogoProgramadasActuales = rtpMaintenanceScheduledCatalogLetters(
+            $mapaCatalogoGspActual,
+            $letrasProgramadasActuales
+        );
         $authorizedBy = [];
         foreach ($selectedParts as $part) {
             $letter = $part['letra'];
-            if (in_array($letter, $letrasProgramadasActuales, true)) {
+            if (in_array($letter, $letrasCatalogoProgramadasActuales, true)) {
                 continue;
             }
             $authorizedUsername = $formContext['authorized_letters'][$letter] ?? null;
