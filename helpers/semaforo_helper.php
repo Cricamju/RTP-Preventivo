@@ -72,7 +72,9 @@ function cargarCatalogoPreventivoDesdeBD(?PDO $pdo): array
 
 function obtenerCatalogoLegacyPHP(): array
 {
+    // Los perfiles se comparan en orden; el perfil específico debe preceder a alias más generales.
     return [
+        // Volvo: biarticulado va antes de articulado porque ambos nombres comparten "articulado".
         [
             'id' => 'biarticulado',
             'alias' => ['biarticulado'],
@@ -87,6 +89,7 @@ function obtenerCatalogoLegacyPHP(): array
             'manual' => 'articulado.pdf',
             'servicios' => ['A' => 15000, 'B' => 30000, 'C' => 45000, 'D' => 60000, 'E' => 120000, 'F' => 180000, 'G' => 240000, 'H' => 480000],
         ],
+        // Yutong ZK6990HGQ 2023; no se extiende a los modelos eléctricos.
         [
             'id' => 'yutong',
             'alias' => ['zk6990hgq'],
@@ -94,6 +97,7 @@ function obtenerCatalogoLegacyPHP(): array
             'manual' => 'yutong_2.pdf',
             'servicios' => ['A' => 15000, 'B' => 30000, 'C' => 45000, 'D' => 60000, 'E' => 90000, 'F' => 120000, 'G' => 240000, 'H' => 480000],
         ],
+        // Dina Linner 12.
         [
             'id' => 'dina',
             'alias' => ['linner 12', 'linner12'],
@@ -101,6 +105,7 @@ function obtenerCatalogoLegacyPHP(): array
             'manual' => 'Dina.pdf',
             'servicios' => ['A' => 15000, 'B' => 30000, 'C' => 45000, 'D' => 60000, 'E' => 90000, 'F' => 120000, 'G' => 240000, 'H' => 480000],
         ],
+        // MASA G12R únicamente; otros modelos MASA no heredan estos intervalos.
         [
             'id' => 'masa',
             'alias' => ['g12r'],
@@ -108,6 +113,7 @@ function obtenerCatalogoLegacyPHP(): array
             'manual' => 'MASA.pdf',
             'servicios' => ['A' => 12000, 'B' => 24000, 'C' => 36000, 'D' => 48000, 'E' => 60000, 'F' => 72000, 'G' => 96000, 'H' => 120000, 'I' => 240000, 'J' => 480000],
         ],
+        // Ayco Mercedes-Benz Cosmopolitan.
         [
             'id' => 'cosmopolitan',
             'alias' => ['cosmopolitan'],
@@ -115,6 +121,7 @@ function obtenerCatalogoLegacyPHP(): array
             'manual' => 'Cosmopolitan.pdf',
             'servicios' => ['A' => 10000, 'B' => 20000, 'C' => 30000, 'D' => 60000, 'E' => 90000, 'F' => 120000, 'G' => 240000, 'H' => 480000],
         ],
+        // Mercedes-Benz Torino; solo estos años usan MB_TORINO.pdf.
         [
             'id' => 'mercedes_torino',
             'alias' => ['2002', '2004', '2006', '2009'],
@@ -123,6 +130,7 @@ function obtenerCatalogoLegacyPHP(): array
             'manual' => 'MB_TORINO.pdf',
             'servicios' => ['A' => 5000, 'B' => 10000, 'C' => 15000, 'D' => 20000, 'E' => 30000, 'F' => 60000, 'G' => 120000, 'H' => 180000, 'I' => 240000, 'J' => 480000],
         ],
+        // Volvo Torino Marcopolo 2020; distinto del Mercedes-Benz Torino anterior.
         [
             'id' => 'volvo_torino',
             'alias' => ['2020'],
@@ -130,6 +138,7 @@ function obtenerCatalogoLegacyPHP(): array
             'manual' => 'torino_volvo.pdf',
             'servicios' => ['A' => 5000, 'B' => 15000, 'C' => 20000, 'D' => 30000, 'E' => 45000, 'F' => 60000, 'G' => 120000, 'H' => 240000, 'I' => 480000],
         ],
+        // Volvo Procity.
         [
             'id' => 'procity',
             'alias' => ['procity'],
@@ -137,6 +146,7 @@ function obtenerCatalogoLegacyPHP(): array
             'manual' => 'procity2016.pdf',
             'servicios' => ['A' => 5000, 'B' => 15000, 'C' => 20000, 'D' => 30000, 'E' => 45000, 'F' => 60000, 'G' => 120000, 'H' => 240000, 'I' => 480000],
         ],
+        // Volvo Caio Access 2020.
         [
             'id' => 'access',
             'alias' => ['access 2020', 'acces 2020'],
@@ -160,6 +170,8 @@ function obtenerPerfilLegacyPorModeloPHP($modelo): ?array
         return null;
     }
 
+    // Selección: coincide un alias, se exigen todos los términos de "requiere",
+    // al menos uno de "requiereUno" cuando exista, y ninguno de "excluye".
     foreach (obtenerCatalogoLegacyPHP() as $perfil) {
         $coincide = false;
         foreach ($perfil['alias'] ?? [] as $alias) {
@@ -238,6 +250,7 @@ function calcularKmAcumuladoMantenimientoPHP($kmActual, $kmUltimoMantenimiento):
     }
 
     if ($kmUltimoMantenimiento === null) {
+        // Sin historial previo, el odómetro actual se usa como acumulado estimado.
         return round($kmActual, 2);
     }
 
@@ -256,6 +269,7 @@ function obtenerCombinacionServiciosPHP($kmAcum, $modelo, ?PDO $pdo = null, $pvE
         return ['letras' => [], 'proximoKm' => null, 'servicioTexto' => 'Datos no disponibles o sin registrar'];
     }
 
+    // Las letras se calculan sobre el hito entero elegido, no sobre la lectura decimal del odómetro.
     $km = max(0, (int) round($kilometraje));
     $letras = [];
     foreach ($perfil['servicios'] as $letra => $intervalo) {
@@ -289,12 +303,14 @@ function calcularSemaforoMantenimientoPHP($kmAcum, $modelo, bool $datosDisponibl
         ];
     }
 
+    // Conserva los decimales para medir la distancia real a los hitos y aplicar la tolerancia.
     $km = $kilometraje;
     $intervaloBase = min($perfil['servicios']);
     $tolerancia = 500;
     $ultimoHito = (int) floor($km / $intervaloBase) * $intervaloBase;
     $siguienteHito = $ultimoHito + $intervaloBase;
 
+    // Se evalúa el siguiente hito si está a 500 km o menos; si no, se revisa el último.
     if ($ultimoHito === 0) {
         $metaKm = $siguienteHito;
         $servInfo = obtenerCombinacionServiciosPHP($metaKm, $modelo, $pdo, $pvEco);
