@@ -8,8 +8,8 @@ $rtpPaginationWrapperId = 'rep-pagination-wrapper';
 $rtpPaginationControlsId = 'rep-pagination-controls';
 
 require_once __DIR__ . '/../../../helpers/semaforo_helper.php';
-global $pdoStaging;
-if (!isset($pdoStaging)) {
+global $pdoStaging, $pdo;
+if (!isset($pdoStaging) || !isset($pdo)) {
     require_once __DIR__ . '/../../../config/database.php';
 }
 
@@ -66,13 +66,40 @@ if (isset($pdoStaging)) {
 
     try {
         $stmt = $pdoStaging->query($sqlServicios);
+        $catalogoUnidades = [];
+        if ($pdo instanceof PDO) {
+            try {
+                $stmtCatalogo = $pdo->query("
+                    SELECT pv_eco, pvo_marca, pvo_mod, pvo_modelo, modelo_catalogo
+                    FROM public.cat_unidad_preventivo
+                ");
+                foreach ($stmtCatalogo->fetchAll(PDO::FETCH_ASSOC) as $unidadCatalogo) {
+                    $catalogoUnidades[(int) $unidadCatalogo['pv_eco']] = $unidadCatalogo;
+                }
+            } catch (\PDOException $eCatalogo) {
+                error_log('No se pudo cargar cat_unidad_preventivo para servicios preventivos: ' . $eCatalogo->getMessage());
+            }
+        }
+
         while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $ecoId = (int) $row['economico'];
+            if (isset($catalogoUnidades[$ecoId])) {
+                $unidadCatalogo = $catalogoUnidades[$ecoId];
+                $modeloNuevo = trim(implode(' ', array_filter([
+                    $unidadCatalogo['pvo_marca'] ?? '',
+                    $unidadCatalogo['pvo_mod'] ?? ''
+                ])));
+                if ($modeloNuevo !== '') {
+                    $row['modelo'] = $modeloNuevo;
+                }
+            }
+
             $semaforo = calcularSemaforoMantenimientoPHP(
                 $row['km_acum'],
                 $row['modelo'],
                 is_numeric($row['km_acum']),
-                $pdoStaging,
-                $row['economico']
+                $pdo instanceof PDO ? $pdo : null,
+                $ecoId
             );
 
             $reporteServiciosData[] = [

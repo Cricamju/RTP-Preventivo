@@ -322,7 +322,7 @@ function rtpDeleteRepairOrder(string $economico, string $modulo): void
 
 function rtpGetRepairOrderUnitContext(string $economico, string $modulo, bool $allowOpenOrder = false): ?array
 {
-    global $pdoStaging;
+    global $pdoStaging, $pdo;
 
     if (!($pdoStaging instanceof PDO)) {
         throw new RuntimeException('No hay conexión con la base operativa para consultar la unidad.');
@@ -442,6 +442,29 @@ function rtpGetRepairOrderUnitContext(string $economico, string $modulo, bool $a
         ':module_open' => (int) $modulo,
     ]);
     $context = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if ($context && $pdo instanceof PDO) {
+        try {
+            $stmtCatalogo = $pdo->prepare("
+                SELECT pvo_marca, pvo_mod
+                FROM public.cat_unidad_preventivo
+                WHERE pv_eco = :pv_eco
+            ");
+            $stmtCatalogo->execute([':pv_eco' => (int) $context['economico']]);
+            $unidadCatalogo = $stmtCatalogo->fetch(PDO::FETCH_ASSOC);
+            if ($unidadCatalogo) {
+                $modeloCatalogo = trim(implode(' ', array_filter([
+                    $unidadCatalogo['pvo_marca'] ?? '',
+                    $unidadCatalogo['pvo_mod'] ?? ''
+                ])));
+                if ($modeloCatalogo !== '') {
+                    $context['modelo'] = $modeloCatalogo;
+                }
+            }
+        } catch (\PDOException $eCatalogo) {
+            error_log('No se pudo cargar cat_unidad_preventivo al consultar el contexto de la orden: ' . $eCatalogo->getMessage());
+        }
+    }
 
     return $context ?: null;
 }
