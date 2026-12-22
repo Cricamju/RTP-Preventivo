@@ -46,13 +46,15 @@ $datosMantenimientoDisponibles = $km_acum_num !== null;
 $estadoMantenimiento = calcularSemaforoMantenimientoPHP(
     $km_acum_num,
     $modelo_unidad,
-    $datosMantenimientoDisponibles
+    $datosMantenimientoDisponibles,
+    $pdo,
+    $economico
 );
 $servicio_sugerido = $estadoMantenimiento['disponible']
     ? $estadoMantenimiento['servicioTexto']
     : 'No disponible';
 $color_semaforo = $estadoMantenimiento['color'];
-$pdfManual = obtenerPerfilMantenimientoPHP($modelo_unidad)['manual'] ?? null;
+$pdfManual = obtenerPerfilMantenimientoPHP($modelo_unidad, $pdo, $economico)['manual'] ?? null;
 $km_odo_display = $km_odo_num !== null ? number_format($km_odo_num, 1, '.', ',') : 'N/A';
 
 $colorHex = '#9ca3af';
@@ -72,7 +74,7 @@ if ($color_semaforo === 'verde') {
 $catalogoMantenimiento = rtpMaintenanceCatalogForModel((string) $modelo_unidad, (string) $economico);
 $gruposMantenimiento = $catalogoMantenimiento['grupos'];
 $letrasProgramadas = $estadoMantenimiento['disponible'] && $estadoMantenimiento['metaKm'] !== null
-    ? obtenerCombinacionServiciosPHP($estadoMantenimiento['metaKm'], $modelo_unidad)['letras']
+    ? obtenerCombinacionServiciosPHP($estadoMantenimiento['metaKm'], $modelo_unidad, $pdo, $economico)['letras']
     : [];
 $letrasMantenimiento = $catalogoMantenimiento['disponible']
     ? rtpMaintenanceLettersForModel((string) $modelo_unidad, (string) $economico)

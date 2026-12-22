@@ -5,7 +5,7 @@ require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/helpers/module_access.php';
 require_once __DIR__ . '/helpers/ordenes_reparacion_store.php';
 require_once __DIR__ . '/app/controllers/OdometroController.php';
-$odometroController = new OdometroController($pdoStaging);
+$odometroController = new OdometroController($pdoStaging, $pdo);
 
 // Limpieza de caché estricta
 header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
@@ -260,6 +260,29 @@ switch ($requestUri) {
             $content_view = __DIR__ . '/views/error/error_private.php';
             include __DIR__ . '/views/base.php';
             break;
+        }
+
+        if ($pdo instanceof PDO) {
+            try {
+                $stmtCatalogoUnidad = $pdo->prepare("
+                    SELECT pvo_mod, pvo_marca
+                    FROM public.cat_unidad_preventivo
+                    WHERE pv_eco = :pv_eco
+                ");
+                $stmtCatalogoUnidad->execute([':pv_eco' => (int) $economicoSolicitado]);
+                $catalogoUnidad = $stmtCatalogoUnidad->fetch(PDO::FETCH_ASSOC);
+                if ($catalogoUnidad) {
+                    $modeloCatalogo = trim(implode(' ', array_filter([
+                        $catalogoUnidad['pvo_marca'] ?? '',
+                        $catalogoUnidad['pvo_mod'] ?? ''
+                    ])));
+                    if ($modeloCatalogo !== '') {
+                        $contextoUnidadOrden['modelo'] = $modeloCatalogo;
+                    }
+                }
+            } catch (PDOException $eCatalogo) {
+                error_log('No se pudo cargar cat_unidad_preventivo para la orden: ' . $eCatalogo->getMessage());
+            }
         }
 
         foreach ([

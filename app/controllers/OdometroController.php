@@ -1,12 +1,14 @@
-<?php
+=<?php
 require_once __DIR__ . '/../../helpers/semaforo_helper.php';
 
 class OdometroController {
     private $pdo;
+    private $pdoCatalogo;
     private const TIPO_SERVICIO_METROBUS = 1000;
 
-    public function __construct($pdoConnection) {
+    public function __construct($pdoConnection, $pdoCatalogo = null) {
         $this->pdo = $pdoConnection;
+        $this->pdoCatalogo = $pdoCatalogo;
     }
 
     public function obtenerDatosOdometro() {
@@ -128,12 +130,18 @@ class OdometroController {
                             ELSE 'RTP'
                         END AS servicio,
                         u.pv_eco::text AS economico,
+
                         TRIM(CONCAT_WS(' ', 
                             m.marca_nombre, 
                             NULLIF(mcc.modelo_chasis, 'PENDIENTE'), 
                             NULLIF(mcc.modelo_carroceria, 'PENDIENTE'), 
                             u.pv_modelo::text
                         )) AS modelo,
+                        NULL::text AS pvo_mod,
+                        NULL::text AS pvo_marca,
+                        NULL::smallint AS pvo_modelo,
+                        NULL::text AS modelo_catalogo,
+
                         COALESCE(TO_CHAR(u.pv_fecha_alta, 'YYYY-MM-DD'), '') AS fecha_alta,
                         COALESCE(TO_CHAR(odo.fecha_odo, 'YYYY-MM-DD'), '') AS \"fechaActual\",
                         odo.km_odo AS \"kmActual\",
@@ -169,10 +177,43 @@ class OdometroController {
             ]);
 
             $autobuses = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+            $catalogoUnidades = [];
+            if ($this->pdoCatalogo instanceof PDO) {
+                try {
+                    $stmtCat = $this->pdoCatalogo->query("
+                        SELECT pv_eco, modelo_catalogo, pvo_mod, pvo_marca, pvo_modelo, pvo_tipo_servicio
+                        FROM public.cat_unidad_preventivo
+                    ");
+                    foreach ($stmtCat->fetchAll(PDO::FETCH_ASSOC) as $rowCat) {
+                        $catalogoUnidades[(int) $rowCat['pv_eco']] = $rowCat;
+                    }
+                } catch (Exception $eCat) {
+                    error_log('No se pudo cargar cat_unidad_preventivo: ' . $eCat->getMessage());
+                }
+            }
+
             foreach ($autobuses as &$autobus) {
+                $ecoId = (int) $autobus['id'];
+                if (isset($catalogoUnidades[$ecoId])) {
+                    $cat = $catalogoUnidades[$ecoId];
+                    $modeloNuevo = trim(implode(' ', array_filter([
+                        $cat['pvo_marca'] ?? '',
+                        $cat['pvo_mod'] ?? ''
+                    ])));
+                    if ($modeloNuevo !== '') {
+                        $autobus['modelo'] = $modeloNuevo;
+                    }
+                    $autobus['pvo_mod'] = $cat['pvo_mod'];
+                    $autobus['pvo_marca'] = $cat['pvo_marca'];
+                    $autobus['pvo_modelo'] = $cat['pvo_modelo'];
+                    $autobus['modelo_catalogo'] = $cat['modelo_catalogo'];
+                }
+
                 $datosDisponibles = is_numeric($autobus['kmActual'])
                     && is_numeric($autobus['kmMant'])
                     && (float) $autobus['kmActual'] >= (float) $autobus['kmMant'];
+
                 $autobus['mantenimientoDisponible'] = $datosDisponibles;
                 $autobus['perfilMantenimiento'] = obtenerPerfilMantenimientoPHP(
                     $autobus['modelo'],

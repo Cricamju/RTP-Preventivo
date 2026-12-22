@@ -6,6 +6,7 @@ require_once __DIR__ . '/mantenimiento_catalogo.php';
 function rtpListRepairOrders(): array
 {
     global $pdoStaging;
+    global $pdo;
 
     if (!isset($pdoStaging)) {
         return [];
@@ -120,13 +121,46 @@ function rtpListRepairOrders(): array
         $stmt = $pdoStaging->query($sql);
         $filas = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
+        $catalogoUnidades = [];
+        if ($pdo instanceof PDO) {
+            try {
+                $stmtCatalogo = $pdo->query("
+                    SELECT pv_eco, pvo_mod, pvo_marca
+                    FROM public.cat_unidad_preventivo
+                ");
+                foreach ($stmtCatalogo->fetchAll(PDO::FETCH_ASSOC) as $unidadCatalogo) {
+                    $catalogoUnidades[(int) $unidadCatalogo['pv_eco']] = $unidadCatalogo;
+                }
+            } catch (\PDOException $eCatalogo) {
+                error_log('No se pudo cargar cat_unidad_preventivo para las órdenes: ' . $eCatalogo->getMessage());
+            }
+        }
+
         $resultado = [];
         foreach ($filas as $row) {
+            $ecoId = (int) $row['economico'];
+            if (isset($catalogoUnidades[$ecoId])) {
+                $unidadCatalogo = $catalogoUnidades[$ecoId];
+                $modeloCatalogo = trim(implode(' ', array_filter([
+                    $unidadCatalogo['pvo_marca'] ?? '',
+                    $unidadCatalogo['pvo_mod'] ?? ''
+                ])));
+                if ($modeloCatalogo !== '') {
+                    $row['modelo'] = $modeloCatalogo;
+                }
+            }
+
             $datosDisponibles = is_numeric($row['km_odo_raw'])
                 && is_numeric($row['km_mant_raw'])
                 && (float) $row['km_odo_raw'] >= (float) $row['km_mant_raw'];
             $kmAcumNum = $row['km_acum_raw'];
-            $semaforo = calcularSemaforoMantenimientoPHP($kmAcumNum, $row['modelo'], $datosDisponibles);
+            $semaforo = calcularSemaforoMantenimientoPHP(
+                $kmAcumNum,
+                $row['modelo'],
+                $datosDisponibles,
+                $pdo instanceof PDO ? $pdo : null,
+                $ecoId
+            );
 
             $resultado[] = [
                 'economico'     => $row['economico'],
